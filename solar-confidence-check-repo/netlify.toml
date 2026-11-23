@@ -1,0 +1,19 @@
+# Netlify settings for the Solar System Confidence Check.
+# No build step: Netlify publishes the "public" folder as it is.
+# (Everything else in the repository, like the functions and tools, is NOT published.)
+[build]
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+  # Files from /public that the email function reads: the guide PDF and the portal stats.
+  included_files = ["public/guide/*.pdf", "public/portal-stats.json", "public/questions.js"]
+
+# Basic security headers for every page.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
