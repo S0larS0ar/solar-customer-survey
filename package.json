@@ -1,0 +1,8 @@
+{
+  "name": "solar-confidence-check",
+  "private": true,
+  "description": "Solar System Confidence Check (Industrias)",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.1"
+  }
+}
