@@ -150,7 +150,7 @@ main{max-width:44rem;margin:0 auto;padding:1.5rem 1.25rem 3rem}
 /* ---------- Stats screen ---------- */
 .stats-title{font-size:clamp(1.6rem,6vw,2.3rem);margin-bottom:.5rem}
 .section-title{font-size:1.5rem;margin:1.6rem 0 .3rem}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.7rem;margin:1rem 0 1.4rem}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:.7rem;margin:1rem 0 1.4rem}
 .kpi{border:1px solid var(--line);border-radius:12px;padding:.9rem .7rem;text-align:center;background:var(--tint)}
 .kpi b{display:block;font-family:var(--head);font-weight:400;font-size:clamp(1.6rem,6vw,2.3rem);color:var(--orange);line-height:1.1}
 .kpi span{font-size:.86rem;line-height:1.3;display:block;margin-top:.3rem;color:var(--ink)}
@@ -221,8 +221,8 @@ main{max-width:44rem;margin:0 auto;padding:1.5rem 1.25rem 3rem}
 
     <!-- reCAPTCHA is ON. Netlify checks it using the SITE_RECAPTCHA_SECRET variable, so that variable must exist in Netlify.
          To switch it off: remove data-netlify-recaptcha from the form tag below AND set RECAPTCHA_SITE_KEY to "" in the script. -->
-    <form name="solar-survey" method="POST" action="/" data-netlify="true" data-netlify-recaptcha="true" netlify-honeypot="bot-field" class="card" id="sv-form">
-      <input type="hidden" name="form-name" value="solar-survey">
+    <form name="solar-customer-survey" method="POST" action="/" data-netlify="true" data-netlify-recaptcha="true" netlify-honeypot="bot-field" class="card" id="sv-form">
+      <input type="hidden" name="form-name" value="solar-customer-survey">
 
       <!-- Honeypot: real people never see this. Bots fill it in and get blocked. -->
       <p class="hp" aria-hidden="true">
@@ -335,12 +335,9 @@ var FORM_VERSION = window.SURVEY.FORM_VERSION;
 /* ---- The guide PDF (the same file is attached to the customer email) ---- */
 var GUIDE_URL = "guide/solar-guide.pdf";
 
-/* ---- HubSpot ----
-   Each response is also sent to this HubSpot form. Netlify still keeps its own copy.
-   Leave HS_FORM empty ("") to switch HubSpot off until the new form is set up. */
-var HS_PORTAL = "442305943";
-var HS_FORM   = "";
-var HS_HOSTS  = ["api.hsforms.com","api-ap1.hsforms.com"];
+/* ---- GoHighLevel ----
+   Responses are sent to GHL by the email function (netlify/functions/submission-created.js),
+   after Netlify's spam and reCAPTCHA checks. Nothing about GHL is in this page. */
 
 /* ---- Stats ----
    Live survey totals come from the stats function. Charts only appear once STATS_MIN responses exist.
@@ -424,39 +421,6 @@ function fillHidden(){
   });
   $("f-answers").value = lines.join("\n");
   $("f-version").value = FORM_VERSION;
-}
-
-function getCookie(n){
-  var m = document.cookie.match(new RegExp("(?:^|; )"+n+"=([^;]*)"));
-  return m ? decodeURIComponent(m[1]) : "";
-}
-
-function sendToHubSpot(form){
-  if(!HS_FORM) return Promise.resolve();
-  var hutk = getCookie("hubspotutk");
-  var context = {pageUri:location.href,pageName:document.title};
-  if(hutk) context.hutk = hutk;
-  var body = JSON.stringify({
-    fields:[
-      {name:"firstname",value:form.elements["first_name"].value.trim()},
-      {name:"email",value:form.elements["email"].value.trim()},
-      {name:"mobilephone",value:form.elements["mobile"].value.trim()},
-      {name:"city",value:form.elements["suburb"].value.trim()},
-      {name:"survey_answers",value:$("f-answers").value},
-      {name:"survey_form_version",value:FORM_VERSION}
-    ].concat(picked().map(function(x){ return {name:x.q.field,value:x.o.code}; })),
-    context:context
-  });
-  var i = 0;
-  function attempt(){
-    if(i>=HS_HOSTS.length) return Promise.reject(new Error("HubSpot send failed"));
-    var url = "https://"+HS_HOSTS[i++]+"/submissions/v3/integration/submit/"+HS_PORTAL+"/"+HS_FORM;
-    return fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:body}).then(function(res){
-      if(res.ok) return res;
-      return res.text().then(function(t){ console.warn("HubSpot "+res.status+": "+t); return attempt(); });
-    },function(e){ console.warn("HubSpot network error",e); return attempt(); });
-  }
-  return attempt();
 }
 
 function post(form){
@@ -605,13 +569,10 @@ $("sv-form").addEventListener("submit",function(e){
   var btn = $("submit-btn"), label = btn.textContent;
   btn.disabled = true; btn.textContent = "Sending…";
   var name = form.elements["first_name"].value.trim();
-  var hs = Promise.race([sendToHubSpot(form).catch(function(e){ console.warn(e); }),new Promise(function(res){ setTimeout(res,8000); })]);
   post(form).then(function(){ return true; },function(){ return false; }).then(function(ok){
-    return hs.then(function(){
-      btn.disabled=false; btn.textContent=label;
-      resetCaptcha();
-      renderResult(name,ok);
-    });
+    btn.disabled=false; btn.textContent=label;
+    resetCaptcha();
+    renderResult(name,ok);
   });
 });
 

@@ -7,4 +7,5 @@ module.exports = {
   CONTACT_EMAIL: "",   // shown in the customer's email and used as Reply-To
   CONTACT_URL: "",     // optional: your website address for the email button
   TO_EMAIL: "",        // optional: your own notification email. Leave empty to skip it
+  GHL_LOCATION_ID: "", // GoHighLevel sub-account Location ID (Settings > Business Profile). The GHL_TOKEN stays in Netlify.
 };

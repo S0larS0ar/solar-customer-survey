@@ -1,8 +1,214 @@
 {
   "title": "What we see across our customers’ systems",
-  "intro": "",
+  "intro": "From the issues our technicians and monitoring team have recorded across the sites we look after.",
   "source": "Industrias customer portal",
-  "updated": "",
-  "headlines": [],
-  "charts": []
+  "updated": "2026-11-23",
+  "headlines": [
+    {
+      "value": "825",
+      "label": "sites in our maintenance and monitoring records"
+    },
+    {
+      "value": "45%",
+      "label": "of sites had at least one safety or performance issue"
+    },
+    {
+      "value": "4.8",
+      "label": "issues and observations recorded per site, on average"
+    },
+    {
+      "value": "24%",
+      "label": "of sites had a fault picked up by remote monitoring"
+    }
+  ],
+  "charts": [
+    {
+      "title": "What we find most often",
+      "sub": "Share of sites where we recorded each issue",
+      "bars": [
+        {
+          "label": "Missing safety labelling",
+          "value": 45.8,
+          "display": "46%"
+        },
+        {
+          "label": "Cables or plugs not properly supported",
+          "value": 25.9,
+          "display": "26%"
+        },
+        {
+          "label": "Dirty panels",
+          "value": 21.1,
+          "display": "21%"
+        },
+        {
+          "label": "Rust or corrosion",
+          "value": 19.3,
+          "display": "19%"
+        },
+        {
+          "label": "UV damage",
+          "value": 19.3,
+          "display": "19%"
+        },
+        {
+          "label": "Monitoring dropouts (no communication)",
+          "value": 16.4,
+          "display": "16%"
+        },
+        {
+          "label": "Moisture or water getting in",
+          "value": 12.6,
+          "display": "13%"
+        },
+        {
+          "label": "Cracked or damaged panels",
+          "value": 12,
+          "display": "12%"
+        },
+        {
+          "label": "Overheating or hot spots",
+          "value": 3.3,
+          "display": "3%"
+        }
+      ]
+    }
+  ],
+  "builder": {
+    "note": "Settings for tools/stats-builder.html. Load this file there with new spreadsheets to recalculate.",
+    "rows_counted": 4209,
+    "sheet": "Sheet1",
+    "headerRow": 1,
+    "dedupe": true,
+    "excludes": [
+      {
+        "col": "Site Name",
+        "cond": "contains",
+        "val": "demo|test"
+      },
+      {
+        "col": "Client Name",
+        "cond": "contains",
+        "val": "demo|test"
+      }
+    ],
+    "heads": [
+      {
+        "calc": "groups",
+        "col": "Site Ref",
+        "dec": 0,
+        "label": "sites in our maintenance and monitoring records",
+        "note": "",
+        "filter": {
+          "on": false
+        }
+      },
+      {
+        "calc": "pct_groups",
+        "group": "Site Ref",
+        "col": "Fault Type",
+        "cond": "is",
+        "val": "Safety/Performance Related Issue",
+        "show": "pct",
+        "dec": 0,
+        "label": "of sites had at least one safety or performance issue",
+        "note": "",
+        "filter": {
+          "on": false
+        }
+      },
+      {
+        "calc": "per_group",
+        "group": "Site Ref",
+        "dec": 1,
+        "label": "issues and observations recorded per site, on average",
+        "note": "",
+        "filter": {
+          "on": false
+        }
+      },
+      {
+        "calc": "pct_groups",
+        "group": "Site Ref",
+        "col": "Fault Type",
+        "cond": "is",
+        "val": "Active Monitoring",
+        "show": "pct",
+        "dec": 0,
+        "label": "of sites had a fault picked up by remote monitoring",
+        "note": "",
+        "filter": {
+          "on": false
+        }
+      }
+    ],
+    "charts": [
+      {
+        "type": "multi",
+        "group": "Site Ref",
+        "title": "What we find most often",
+        "sub": "Share of sites where we recorded each issue",
+        "sort": true,
+        "filter": {
+          "on": false
+        },
+        "items": [
+          {
+            "label": "Missing safety labelling",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "labelling|label is missing"
+          },
+          {
+            "label": "Cables or plugs not properly supported",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "not adequately supported|not properly supported|sagging|in contact with the roof|touching the roof"
+          },
+          {
+            "label": "Rust or corrosion",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "rust|corrosion|oxidation"
+          },
+          {
+            "label": "UV damage",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "uv damage|uv exposure|uv degrad|uv-degrad"
+          },
+          {
+            "label": "Monitoring dropouts (no communication)",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "no comms"
+          },
+          {
+            "label": "Dirty panels",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "soiling"
+          },
+          {
+            "label": "Moisture or water getting in",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "moisture|water ingress"
+          },
+          {
+            "label": "Overheating or hot spots",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "overheat|hot spot|hotspot|hot-spot"
+          },
+          {
+            "label": "Cracked or damaged panels",
+            "col": "Fault and Recommended Action",
+            "cond": "contains",
+            "val": "crack|delamination|broken"
+          }
+        ]
+      }
+    ]
+  }
 }
