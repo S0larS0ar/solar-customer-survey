@@ -91,9 +91,9 @@ details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--blue);
   <!-- 1. Files -->
   <section class="panel">
     <h2><span class="step">1</span>Load your files</h2>
-    <p class="help">Load the Excel export (.xlsx) or a CSV. To update existing stats with a new export, also load your current <b>portal-stats.json</b>: its statistics are recalculated from the new spreadsheet.</p>
+    <p class="help">Load the Excel export (.xlsx) or a CSV. You can load <b>several exports with the same columns</b> (for example active and closed faults) and they’re combined. To update existing stats with new exports, also load your current <b>portal-stats.json</b>: its statistics are recalculated from the new spreadsheets.</p>
     <div class="row">
-      <div class="file"><label class="f" for="xlsx">Spreadsheet (.xlsx or .csv)</label><input type="file" id="xlsx" accept=".xlsx,.csv,text/csv"><div id="xlsx-status" class="muted"></div></div>
+      <div class="file"><label class="f" for="xlsx">Spreadsheets (.xlsx or .csv), one or more</label><input type="file" id="xlsx" accept=".xlsx,.csv,text/csv" multiple><div id="xlsx-status" class="muted"></div><div id="file-list"></div></div>
       <div class="file"><label class="f" for="json">Optional: current portal-stats.json</label><input type="file" id="json" accept=".json,application/json"><div id="json-status" class="muted"></div></div>
     </div>
     <div id="sheet-setup" hidden>
@@ -101,14 +101,23 @@ details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--blue);
         <div><label class="f" for="sheet">Sheet</label><select id="sheet"></select></div>
         <div><label class="f" for="header-row">Column headings are in row</label><input type="number" id="header-row" min="1" value="1"></div>
       </div>
+      <label class="f"><input type="checkbox" id="dedupe" checked> Remove duplicate rows (the same row in two files is only counted once)</label>
       <p class="muted" id="sheet-info"></p>
       <div class="preview-table" id="sheet-preview"></div>
     </div>
   </section>
 
+  <!-- 1b. Leave out -->
+  <section class="panel">
+    <h2><span class="step">2</span>Rows to leave out everywhere</h2>
+    <p class="help">For example demo or test sites. A row is left out if it matches <b>any</b> of these. Values ignore capitals, and you can list several with | (for example <i>demo|test</i>).</p>
+    <div id="excludes"></div>
+    <div class="btns"><button class="btn blue" type="button" id="add-exclude">+ Add a rule</button></div>
+  </section>
+
   <!-- 2. Text -->
   <section class="panel">
-    <h2><span class="step">2</span>Section text</h2>
+    <h2><span class="step">3</span>Section text</h2>
     <p class="help">Shown above the stats on the website and in the email.</p>
     <label class="f" for="p-title">Heading</label><input type="text" id="p-title">
     <label class="f" for="p-intro">Short intro (optional)</label><textarea id="p-intro"></textarea>
@@ -120,16 +129,16 @@ details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--blue);
 
   <!-- 3. Headline numbers -->
   <section class="panel">
-    <h2><span class="step">3</span>Headline numbers</h2>
-    <p class="help">Big numbers like “24% of systems had a critical fault”. Each one is worked out from the spreadsheet, or typed in. Values ignore capitals, and you can list several with | (for example <i>Over 12 months|Never</i>).</p>
+    <h2><span class="step">4</span>Headline numbers</h2>
+    <p class="help">Big numbers like “45% of sites had a safety or performance issue”. Each one is worked out from the spreadsheets, or typed in. Use the <b>“…of sites with at least one row where…”</b> options to count sites (or systems, clients) instead of rows. Values ignore capitals, and you can list several with | (for example <i>Over 12 months|Never</i>). Dates can be written 31/12/2026.</p>
     <div id="heads"></div>
     <div class="btns"><button class="btn blue" type="button" id="add-head">+ Add a headline number</button></div>
   </section>
 
   <!-- 4. Charts -->
   <section class="panel">
-    <h2><span class="step">4</span>Bar charts (optional)</h2>
-    <p class="help"><b>Breakdown</b> shows how rows split across one column (e.g. inverter brand). <b>Several percentages</b> shows one bar per condition (e.g. % with each type of fault).</p>
+    <h2><span class="step">5</span>Bar charts (optional)</h2>
+    <p class="help"><b>Breakdown</b> shows how rows split across one column (e.g. fault type). <b>Several percentages</b> shows one bar per condition (e.g. % of sites with each kind of fault). <b>Don’t chart columns with client, site or staff names: this file is public.</b></p>
     <div id="charts"></div>
     <div class="btns"><button class="btn blue" type="button" id="add-chart">+ Add a chart</button></div>
   </section>
@@ -142,6 +151,8 @@ details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--blue);
     <h2>Preview</h2>
     <p class="help">How it will look on the website.</p>
     <div id="preview"></div>
+    <p class="bad" id="name-warn" hidden></p>
+    <p class="muted">✓ Names and IDs are never published. Columns like Client Name, Site Name or Job Engineer can be used for counting and filtering, but their values are blocked from the stats.</p>
     <div class="btns">
       <button class="btn" type="button" id="download">Download portal-stats.json</button>
     </div>
@@ -198,9 +209,11 @@ function readXlsx(buf){
     var rels = {};
     kids(xml(r[1]||"<x/>"),"Relationship").forEach(function(e){ rels[e.getAttribute("Id")] = e.getAttribute("Target"); });
     var shared = r[2] ? kids(xml(r[2]),"si").map(function(si){ return kids(si,"t").filter(function(t){ return t.parentNode.localName!=="rPh"; }).map(function(t){return t.textContent;}).join(""); }) : [];
-    var sheets = kids(xml(r[0]),"sheet").map(function(s){
+    var sheets = kids(xml(r[0]),"sheet").map(function(s,i){
       var rid = s.getAttribute("r:id") || s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
-      var t = rels[rid] || ""; t = t.replace(/^\//,""); if(t.indexOf("xl/")!==0) t = "xl/"+t;
+      var t = rels[rid] || "";
+      if(t){ t = t.replace(/^\//,""); if(t.indexOf("xl/")!==0) t = "xl/"+t; }
+      if(!t || !z.has(t)) t = "xl/worksheets/sheet"+(i+1)+".xml";   // some exports leave out the workbook links
       return {name:s.getAttribute("name"),path:t};
     });
     return Promise.all(sheets.map(function(s){ return z.text(s.path).then(function(x){ s.rows = x ? sheetRows(x,shared) : []; return s; }); }));
@@ -240,37 +253,66 @@ function readCsv(text){
 }
 
 /* ================= State ================= */
-var book = null;          // [{name, rows}]
+var files = [];          // [{name, sheets:[{name, rows}]}]
 var S = {                 // what gets saved in portal-stats.json ("builder" part)
-  sheet:"", headerRow:1,
+  sheet:"", headerRow:1, dedupe:true, excludes:[],
   title:"What we see across our customers’ systems", intro:"", source:"Industrias customer portal", updated:new Date().toISOString().slice(0,10),
   heads:[], charts:[]
 };
-var table = {cols:[],rows:[]};
+var table = {cols:[],rows:[],all:0,dupes:0,left:0};
+var keepRows = [];       // rows after the leave-out rules
 
+function sheetNames(){ var n=[]; files.forEach(function(f){ f.sheets.forEach(function(s){ if(n.indexOf(s.name)<0) n.push(s.name); }); }); return n; }
 function currentTable(){
-  table = {cols:[],rows:[]};
-  if(!book) return;
-  var sh = book.filter(function(s){return s.name===S.sheet;})[0] || book[0];
-  S.sheet = sh.name;
-  var h = Math.max(1,S.headerRow|0)-1, hdr = sh.rows[h] || [];
-  table.cols = hdr.map(function(c,i){ c=String(c||"").trim(); return c || ("Column "+(i+1)); });
-  table.rows = sh.rows.slice(h+1).filter(function(r){ return r && r.some(function(v){ return String(v).trim()!==""; }); });
+  table = {cols:[],rows:[],all:0,dupes:0,left:0}; keepRows = [];
+  if(!files.length) return;
+  if(sheetNames().indexOf(S.sheet)<0) S.sheet = sheetNames()[0];
+  var h = Math.max(1,S.headerRow|0)-1, seen = {};
+  files.forEach(function(f){
+    var sh = f.sheets.filter(function(s){return s.name===S.sheet;})[0] || f.sheets[0];
+    var hdr = (sh.rows[h]||[]).map(function(c,i){ c=String(c||"").trim(); return c || ("Column "+(i+1)); });
+    hdr.forEach(function(c){ if(table.cols.indexOf(c)<0) table.cols.push(c); });
+    var map = hdr.map(function(c){ return table.cols.indexOf(c); });
+    f.used = 0;
+    sh.rows.slice(h+1).forEach(function(r){
+      if(!r || !r.some(function(v){ return String(v).trim()!==""; })) return;
+      var row = []; map.forEach(function(ci,i){ row[ci] = r[i]==null ? "" : r[i]; });
+      table.all++;
+      if(S.dedupe){ var k = table.cols.map(function(c,i){ return row[i]==null?"":String(row[i]); }).join("\u0001"); if(seen[k]){ table.dupes++; return; } seen[k]=1; }
+      f.used++; table.rows.push(row);
+    });
+  });
+  keepRows = table.rows.filter(function(r){
+    return !S.excludes.some(function(x){ return x.col && test(r,x.col,x.cond,x.val); });
+  });
+  table.left = table.rows.length - keepRows.length;
 }
 
 /* ================= Calculations ================= */
 var CONDS = [
   ["is","is"],["is_not","is not"],["contains","contains"],["not_contains","doesn’t contain"],
   ["gt","is more than"],["gte","is at least"],["lt","is less than"],["lte","is at most"],
-  ["empty","is empty"],["not_empty","is not empty"]
+  ["empty","is empty"],["not_empty","is not empty"],
+  ["on_after","(date) is on or after"],["before","(date) is before"],["last_days","(date) is in the last … days"]
 ];
 var CALCS = [
+  ["pct_groups","Percentage of sites (or another column) with at least one row where…"],
+  ["groups","Number of different sites (or other values) in a column"],
+  ["per_group","Average number of rows per site (or another column)"],
   ["pct","Percentage of rows where…"],["count","Number of rows where…"],["rows","Number of rows (all)"],
   ["avg","Average of a column"],["median","Median of a column"],["sum","Total of a column"],["min","Lowest value in a column"],["max","Highest value in a column"],
   ["typed","Type the number in myself"]
 ];
 var SHOWS = [["pct","As a percentage (24%)"],["one_in","As “1 in N” (1 in 4)"],["number","As a number (1,234)"]];
 
+/* Dates: 31/12/2026 (Australian), 2026-12-31, or an Excel date number */
+function date(v){
+  var s = String(v==null?"":v).trim(), m;
+  if((m=/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(s))){ var y=+m[3]; if(y<100) y+=2000; return Date.UTC(y,+m[2]-1,+m[1]); }
+  if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return Date.UTC(+m[1],+m[2]-1,+m[3]);
+  if(/^\d{5}(\.\d+)?$/.test(s)){ var n=+s; if(n>20000&&n<80000) return Math.round((n-25569)*864e5); }
+  return NaN;
+}
 function num(v){ if(v===null||v===undefined) return NaN; var s=String(v).replace(/[$,%\s]/g,""); return s==="" ? NaN : Number(s); }
 function cell(row,col){ var i = table.cols.indexOf(col); return i<0 ? "" : String(row[i]==null?"":row[i]).trim(); }
 function test(row,col,cond,val){
@@ -287,10 +329,16 @@ function test(row,col,cond,val){
     case "lte": return !isNaN(num(v)) && num(v)<=num(val);
     case "empty": return a==="";
     case "not_empty": return a!=="";
+    case "on_after": return !isNaN(date(v)) && date(v)>=date(val);
+    case "before": return !isNaN(date(v)) && date(v)<date(val);
+    case "last_days": return !isNaN(date(v)) && date(v)>=Date.now()-num(val)*864e5;
   }
   return false;
 }
-function filtered(f){ return table.rows.filter(function(r){ return !f || !f.on || !f.col || test(r,f.col,f.cond,f.val); }); }
+function filtered(f){ return keepRows.filter(function(r){ return !f || !f.on || !f.col || test(r,f.col,f.cond,f.val); }); }
+function key(v){ return String(v==null?"":v).trim().toLowerCase(); }
+/* Groups (e.g. sites): {key: [rows]} for rows with a non-blank value in the group column */
+function groupsOf(rows,col){ var g={}; rows.forEach(function(r){ var k=key(cell(r,col)); if(k==="") return; (g[k]=g[k]||[]).push(r); }); return g; }
 function needsValue(c){ return c!=="empty" && c!=="not_empty"; }
 
 function fmt(n,show,dec){
@@ -307,6 +355,21 @@ function calcHead(h){
   if(!table.rows.length) return {value:null,detail:"Load a spreadsheet to calculate this."};
   var rows = filtered(h.filter), base = rows.length, n, detail;
   if(h.calc==="rows"){ n = base; detail = base+" rows"; }
+  else if(h.calc==="groups"){
+    if(!h.col) return {value:null,detail:"Choose a column."};
+    n = Object.keys(groupsOf(rows,h.col)).length; detail = n+" different values in “"+h.col+"” ("+base+" rows)";
+  }
+  else if(h.calc==="per_group"){
+    if(!h.group) return {value:null,detail:"Choose what to count per."};
+    var g0 = groupsOf(rows,h.group), ng = Object.keys(g0).length, nr = Object.keys(g0).reduce(function(s,k){return s+g0[k].length;},0);
+    n = ng ? nr/ng : NaN; detail = nr+" rows across "+ng+" different “"+h.group+"” values";
+  }
+  else if(h.calc==="pct_groups"){
+    if(!h.group || !h.col) return {value:null,detail:"Choose what to count and the condition."};
+    var g = groupsOf(rows,h.group), ks = Object.keys(g);
+    var hitG = ks.filter(function(k){ return g[k].some(function(r){ return test(r,h.col,h.cond,h.val); }); }).length;
+    n = ks.length ? hitG/ks.length*100 : NaN; detail = hitG+" of "+ks.length+" different “"+h.group+"” values have at least one matching row";
+  }
   else if(h.calc==="pct"||h.calc==="count"){
     if(!h.col) return {value:null,detail:"Choose a column."};
     var hit = rows.filter(function(r){ return test(r,h.col,h.cond,h.val); }).length;
@@ -322,13 +385,68 @@ function calcHead(h){
         (xs.length%2 ? xs[(xs.length-1)/2] : (xs[xs.length/2-1]+xs[xs.length/2])/2);
     detail = xs.length+" numbers used"+(xs.length<base?" ("+(base-xs.length)+" blank or not numbers)":"");
   }
-  var show = h.calc==="pct" ? (h.show==="one_in"?"one_in":"pct") : "number";
+  var show = (h.calc==="pct"||h.calc==="pct_groups") ? (h.show==="one_in"?"one_in":"pct") : "number";
   return {value:(h.prefix||"")+fmt(n,show,h.dec)+(h.suffix||""),detail:detail};
 }
 
+/* ---- Names are never published ----
+   Columns that hold names or IDs (client, account, site, system, engineer, IDs, contact details) are "private":
+   they can be used for counting, grouping and leave-out rules, but their values can never appear in the stats. */
+var PRIVATE_RE = /name|engineer|technician|staff|owner|client|account|customer|site|system|\bref\b|\bid\b|email|e-mail|phone|mobile|address|street|serial|contact|person|user/i;
+function isPrivate(col){ return !!col && PRIVATE_RE.test(col); }
+function privateValues(){
+  var set = {};
+  table.cols.forEach(function(col,i){
+    if(!isPrivate(col)) return;
+    keepRows.forEach(function(r){ var v = key(r[i]); if(v.length>=4 && !/^(true|false|yes|no|client|industrias)$/.test(v)) set[v]=1; });
+  });
+  return set;
+}
+/* Every bit of text that would be published, checked against the private values */
+function nameCheck(out){
+  var priv = privateValues(), found = [];
+  function exact(t,where){ var k = key(t); if(k && priv[k]) found.push("“"+t+"” ("+where+")"); }
+  function inside(t,where){
+    var k = key(t); if(!k) return;
+    Object.keys(priv).forEach(function(v){ if(v.length>=8 && k.indexOf(v)>-1) found.push("“"+v+"” in "+where); });
+  }
+  [["title",out.title],["intro",out.intro]].forEach(function(x){ exact(x[1],x[0]); inside(x[1],x[0]); });
+  out.headlines.forEach(function(h,i){ ["value","label","note"].forEach(function(k){ exact(h[k],"headline "+(i+1)); inside(h[k],"headline "+(i+1)); }); });
+  out.charts.forEach(function(c,i){
+    exact(c.title,"chart "+(i+1)); inside(c.title,"chart "+(i+1)); inside(c.sub,"chart "+(i+1));
+    c.bars.forEach(function(b){ exact(b.label,"chart "+(i+1)+" bar"); inside(b.label,"chart "+(i+1)+" bar"); });
+  });
+  // the saved settings (conditions) are in the public file too
+  var conds = [];
+  (out.builder.excludes||[]).forEach(function(x){ conds.push([x,"a leave-out rule"]); });
+  (out.builder.heads||[]).forEach(function(h,i){ conds.push([h,"headline "+(i+1)]); if(h.filter&&h.filter.on) conds.push([h.filter,"headline "+(i+1)+" filter"]); if(h.calc==="typed") inside(h.typed,"headline "+(i+1)); });
+  (out.builder.charts||[]).forEach(function(c,i){ if(c.filter&&c.filter.on) conds.push([c.filter,"chart "+(i+1)+" filter"]); (c.items||[]).forEach(function(it){ conds.push([it,"chart "+(i+1)+" bar"]); exact(it.label,"chart "+(i+1)+" bar"); }); });
+  conds.forEach(function(x){ String(x[0].val||"").split("|").forEach(function(v){ exact(v,x[1]); inside(v,x[1]); }); });
+  return found.filter(function(x,i,a){ return a.indexOf(x)===i; });
+}
+
 function calcChart(c){
+  if(c.type==="breakdown" && isPrivate(c.col)) return {bars:[],detail:"“"+c.col+"” holds names or IDs, so it can’t be charted. Pick another column, or use “Several percentages”."};
   if(!table.rows.length) return {bars:[],detail:"Load a spreadsheet to calculate this."};
   var rows = filtered(c.filter), base = rows.length, bars = [];
+  if(c.group){
+    var g = groupsOf(rows,c.group), ks = Object.keys(g), tot = ks.length;
+    if(c.type==="breakdown"){
+      if(!c.col) return {bars:[],detail:"Choose a column."};
+      var cnt = {}, lab = {};
+      ks.forEach(function(k){ var seenV={}; g[k].forEach(function(r){ var v=cell(r,c.col), kv=v.toLowerCase(); if(v===""||seenV[kv]) return; seenV[kv]=1; cnt[kv]=(cnt[kv]||0)+1; if(!lab[kv]) lab[kv]=v; }); });
+      var l = Object.keys(cnt).map(function(k){ return {label:lab[k],n:cnt[k]}; }).sort(function(a,b){return b.n-a.n;}).slice(0,Math.max(1,c.top|0||6));
+      bars = l.map(function(x){ var p = tot ? x.n/tot*100 : 0; return {label:x.label,value:Math.round(p*10)/10,display:c.show==="count"?x.n.toLocaleString("en-AU"):Math.round(p)+"%"}; });
+    } else {
+      (c.items||[]).forEach(function(it){
+        if(!it.col) return;
+        var hit = ks.filter(function(k){ return g[k].some(function(r){ return test(r,it.col,it.cond,it.val); }); }).length, p = tot ? hit/tot*100 : 0;
+        bars.push({label:it.label||it.col,value:Math.round(p*10)/10,display:Math.round(p)+"%"});
+      });
+      if(c.sort) bars.sort(function(a,b){return b.value-a.value;});
+    }
+    return {bars:bars,detail:"Share of "+tot+" different “"+c.group+"” values"+(c.type==="breakdown"?" (a site can count in more than one bar)":"")};
+  }
   if(c.type==="breakdown"){
     if(!c.col) return {bars:[],detail:"Choose a column."};
     var counts = {}, labels = {};
@@ -354,6 +472,12 @@ function calcChart(c){
 
 /* ================= UI builders ================= */
 function opts(list,sel){ return list.map(function(o){ return '<option value="'+esc(o[0])+'"'+(o[0]===sel?' selected':'')+'>'+esc(o[1])+'</option>'; }).join(""); }
+function colOptsPublic(sel){
+  return '<option value="">Choose a column…</option>'+table.cols.concat(sel&&table.cols.indexOf(sel)<0?[sel]:[]).map(function(c){
+    var p = isPrivate(c);
+    return '<option value="'+esc(c)+'"'+(c===sel?' selected':'')+(p&&c!==sel?' disabled':'')+'>'+esc(c)+(p?' (names/IDs, can’t be charted)':'')+'</option>';
+  }).join("");
+}
 function colOpts(sel){
   var cols = table.cols.slice(); if(sel && cols.indexOf(sel)<0) cols.push(sel);
   return '<option value="">Choose a column…</option>'+cols.map(function(c){ return '<option'+(c===sel?' selected':'')+' value="'+esc(c)+'">'+esc(c)+(table.cols.length && table.cols.indexOf(c)<0?' (not in this spreadsheet)':'')+'</option>'; }).join("");
@@ -362,7 +486,7 @@ function condHtml(o,prefix){
   return '<div class="row">'+
     '<div><label class="f">Column</label><select data-k="'+prefix+'col">'+colOpts(o.col)+'</select></div>'+
     '<div><label class="f">Condition</label><select data-k="'+prefix+'cond">'+opts(CONDS,o.cond||"is")+'</select></div>'+
-    '<div'+(needsValue(o.cond||"is")?'':' hidden')+'><label class="f">Value</label><input type="text" data-k="'+prefix+'val" value="'+esc(o.val||"")+'" placeholder="e.g. Yes"></div>'+
+    '<div'+(needsValue(o.cond||"is")?'':' hidden')+'><label class="f">Value</label><input type="text" data-k="'+prefix+'val" value="'+esc(o.val||"")+'" placeholder="'+(o.cond==="last_days"?"e.g. 365":/on_after|before/.test(o.cond||"")?"e.g. 01/01/2026":"e.g. Yes")+'"></div>'+
   '</div>';
 }
 function filterHtml(f){
@@ -377,11 +501,13 @@ function renderHeads(){
     if(h.calc==="typed"){
       body = '<div class="row"><div><label class="f">Number to show</label><input type="text" data-k="typed" value="'+esc(h.typed||"")+'" placeholder="e.g. 1 in 4"></div></div>';
     } else {
-      body = (h.calc==="pct"||h.calc==="count" ? condHtml(h,"") : h.calc==="rows" ? "" :
+      var isPct = h.calc==="pct"||h.calc==="pct_groups";
+      body = (h.calc==="pct_groups"||h.calc==="per_group" ? '<div class="row"><div><label class="f">Count each different… (e.g. Site Ref)</label><select data-k="group">'+colOpts(h.group)+'</select></div></div>' : "")+
+        (h.calc==="pct"||h.calc==="count"||h.calc==="pct_groups" ? condHtml(h,"") : (h.calc==="rows"||h.calc==="per_group") ? "" :
         '<div class="row"><div><label class="f">Column</label><select data-k="col">'+colOpts(h.col)+'</select></div></div>')+
         '<div class="row">'+
-          (h.calc==="pct" ? '<div><label class="f">Show it</label><select data-k="show">'+opts(SHOWS.slice(0,2),h.show||"pct")+'</select></div>' : "")+
-          (h.show!=="one_in"||h.calc!=="pct" ? '<div><label class="f">Decimal places</label><input type="number" min="0" max="3" data-k="dec" value="'+(h.dec|0)+'"></div>' : "")+
+          (isPct ? '<div><label class="f">Show it</label><select data-k="show">'+opts(SHOWS.slice(0,2),h.show||"pct")+'</select></div>' : "")+
+          (h.show!=="one_in"||!isPct ? '<div><label class="f">Decimal places</label><input type="number" min="0" max="3" data-k="dec" value="'+(h.dec|0)+'"></div>' : "")+
           '<div><label class="f">Before the number</label><input type="text" data-k="prefix" value="'+esc(h.prefix||"")+'" placeholder="e.g. $"></div>'+
           '<div><label class="f">After the number</label><input type="text" data-k="suffix" value="'+esc(h.suffix||"")+'" placeholder="e.g.  kW"></div>'+
         '</div>'+filterHtml(h.filter);
@@ -404,7 +530,7 @@ function renderCharts(){
   $("charts").innerHTML = S.charts.map(function(c,i){
     var r = calcChart(c), body;
     if(c.type==="breakdown"){
-      body = '<div class="row"><div><label class="f">Column</label><select data-k="col">'+colOpts(c.col)+'</select></div>'+
+      body = '<div class="row"><div><label class="f">Column</label><select data-k="col">'+colOptsPublic(c.col)+'</select></div>'+
         '<div><label class="f">Most bars to show</label><input type="number" min="1" max="20" data-k="top" value="'+(c.top||6)+'"></div>'+
         '<div><label class="f">Show</label><select data-k="show">'+opts([["pct","Percentages"],["count","Counts"]],c.show||"pct")+'</select></div></div>'+
         '<label class="f"><input type="checkbox" data-k="blanks"'+(c.blanks?' checked':'')+'> Include blank cells as “(blank)”</label>';
@@ -421,13 +547,22 @@ function renderCharts(){
         '<button class="btn ghost small" data-act="up" type="button">↑</button> '+
         '<button class="btn ghost small" data-act="down" type="button">↓</button> '+
         '<button class="btn danger small" data-act="del" type="button">Remove</button></span></div>'+
-      '<label class="f">Type</label><select data-k="type">'+opts([["breakdown","Breakdown of one column"],["multi","Several percentages"]],c.type)+'</select>'+
+      '<div class="row"><div><label class="f">Type</label><select data-k="type">'+opts([["breakdown","Breakdown of one column"],["multi","Several percentages"]],c.type)+'</select></div>'+
+      '<div><label class="f">Percentages of…</label><select data-k="group"><option value="">Rows</option>'+table.cols.concat(c.group&&table.cols.indexOf(c.group)<0?[c.group]:[]).map(function(col){ return '<option value="'+esc(col)+'"'+(col===c.group?' selected':'')+'>Different “'+esc(col)+'” values</option>'; }).join("")+'</select></div></div>'+
       '<label class="f">Chart heading</label><input type="text" data-k="title" value="'+esc(c.title||"")+'" placeholder="e.g. Most common faults we find">'+
       '<label class="f">Line under the heading (optional)</label><input type="text" data-k="sub" value="'+esc(c.sub||"")+'">'+
       body+filterHtml(c.filter)+
-      '<div class="result"><span class="muted">'+esc(r.detail)+(r.bars.length?' · '+r.bars.length+' bars':'')+'</span></div>'+
+      '<div class="result"><span class="muted">'+esc(r.detail)+(r.bars.length?' · '+r.bars.length+' bars':'')+'</span>'+
+        (c.type==="breakdown" && isPrivate(c.col) ? '<br><span class="bad">Names and IDs are never published.</span>' :
+         c.type==="breakdown" && c.col && Object.keys(groupsOf(keepRows,c.col)).length>25 ? '<br><span class="bad">This column has lots of different values. Check it doesn’t show any names.</span>' : '')+'</div>'+
     '</div>';
   }).join("") || '<p class="muted">No charts yet.</p>';
+}
+
+function renderExcludes(){
+  $("excludes").innerHTML = S.excludes.map(function(x,i){
+    return '<div class="item" data-i="'+i+'" data-list="excludes" style="border-left-color:var(--red)"><div class="item-head"><b>Leave out rows where…</b><button class="btn danger small" data-act="del" type="button">Remove</button></div>'+condHtml(x,"")+'</div>';
+  }).join("") || '<p class="muted">No rules. Every row is counted.</p>';
 }
 
 function output(){
@@ -438,13 +573,16 @@ function output(){
     title:S.title, intro:S.intro, source:S.source, updated:S.updated,
     headlines:heads.map(function(h){ var o={value:h.value,label:h.label}; if(h.note) o.note=h.note; return o; }),
     charts:charts,
-    builder:{note:"Settings for tools/stats-builder.html. Load this file there with a new spreadsheet to recalculate.",
-      sheet:S.sheet,headerRow:S.headerRow,heads:S.heads,charts:S.charts,columns:table.cols}
+    builder:{note:"Settings for tools/stats-builder.html. Load this file there with new spreadsheets to recalculate.",
+      rows_counted:keepRows.length,
+      sheet:S.sheet,headerRow:S.headerRow,dedupe:S.dedupe,excludes:S.excludes,heads:S.heads,charts:S.charts}
   };
 }
 
 function renderPreview(){
-  var p = output(), el = $("preview");
+  var p = output(), el = $("preview"), names = table.rows.length ? nameCheck(p) : [];
+  $("name-warn").hidden = !names.length;
+  $("name-warn").innerHTML = names.length ? '<b>Names found, so the file can’t be downloaded yet.</b> Remove these from your text or charts: '+names.slice(0,8).map(esc).join(", ")+(names.length>8?" and "+(names.length-8)+" more":"") : "";
   if(!p.headlines.length && !p.charts.length){ el.innerHTML = '<p class="muted">Nothing to show yet. Add a headline number or a chart.</p>'; return; }
   var kp = p.headlines.map(function(h){ return '<div class="kpi"><b>'+esc(h.value)+'</b><span>'+esc(h.label)+'</span>'+(h.note?'<small>'+esc(h.note)+'</small>':'')+'</div>'; }).join("");
   var ch = p.charts.map(function(c){
@@ -457,21 +595,24 @@ function renderPreview(){
     '<p class="foot">'+[p.source?"Source: "+esc(p.source)+".":"",p.updated?"Updated "+esc(p.updated)+".":""].join(" ")+'</p>';
 }
 
-function renderAll(){ renderHeads(); renderCharts(); renderPreview(); }
+function renderAll(){ renderExcludes(); renderHeads(); renderCharts(); renderPreview(); }
 
 function renderSheet(){
-  if(!book){ $("sheet-setup").hidden = true; return; }
-  $("sheet-setup").hidden = false;
-  $("sheet").innerHTML = book.map(function(s){ return '<option'+(s.name===S.sheet?' selected':'')+'>'+esc(s.name)+'</option>'; }).join("");
-  $("header-row").value = S.headerRow;
   currentTable();
+  $("file-list").innerHTML = files.map(function(f,i){ return '<div class="muted" style="margin-top:4px">'+esc(f.name)+' · '+(f.used||0)+' rows <button class="btn-x" data-file="'+i+'" type="button" title="Remove this file" style="border:0;background:none;color:var(--red);cursor:pointer;font-weight:700">×</button></div>'; }).join("");
+  if(!files.length){ $("sheet-setup").hidden = true; return; }
+  $("sheet-setup").hidden = false;
+  $("sheet").innerHTML = sheetNames().map(function(n){ return '<option'+(n===S.sheet?' selected':'')+'>'+esc(n)+'</option>'; }).join("");
+  $("header-row").value = S.headerRow;
+  $("dedupe").checked = S.dedupe;
   var missing = [];
-  S.heads.concat(S.charts).forEach(function(o){
-    [o.col,(o.filter||{}).on && (o.filter||{}).col].concat((o.items||[]).map(function(i){return i.col;})).forEach(function(c){
+  S.heads.concat(S.charts,S.excludes).forEach(function(o){
+    [o.col,o.group,(o.filter||{}).on && (o.filter||{}).col].concat((o.items||[]).map(function(i){return i.col;})).forEach(function(c){
       if(c && o.calc!=="typed" && table.cols.indexOf(c)<0 && missing.indexOf(c)<0) missing.push(c);
     });
   });
-  $("sheet-info").innerHTML = table.rows.length+" rows and "+table.cols.length+" columns found." +
+  $("sheet-info").innerHTML = table.all+" rows and "+table.cols.length+" columns found"+(files.length>1?" in "+files.length+" files":"")+"."+
+    (table.dupes?" "+table.dupes+" duplicate rows removed.":"")+(table.left?" "+table.left+" rows left out by your rules.":"")+" <b>"+keepRows.length+" rows counted.</b>"+
     (missing.length ? ' <span class="bad">Missing columns used by your stats: '+missing.map(esc).join(", ")+'.</span> Check the sheet and heading row, or update those stats.' : "");
   var head = '<tr>'+table.cols.map(function(c){return '<th>'+esc(c)+'</th>';}).join("")+'</tr>';
   var body = table.rows.slice(0,6).map(function(r){ return '<tr>'+table.cols.map(function(c,i){ return '<td>'+esc(r[i]==null?"":r[i])+'</td>'; }).join("")+'</tr>'; }).join("");
@@ -495,6 +636,11 @@ function onEdit(e){
   var v = t.type==="checkbox" ? t.checked : t.type==="number" ? (t.value===""?0:+t.value) : t.value;
   setPath(obj,k,v);
   var structural = /(^|\.)(calc|type|cond|show|on)$/.test(k) || t.tagName==="SELECT" || t.type==="checkbox";
+  if(item.getAttribute("data-list")==="excludes"){
+    if(structural && e.type==="change"){ var yy=window.scrollY; renderSheet(); renderAll(); window.scrollTo(0,yy); }
+    else { renderSheet(); renderHeads(); renderCharts(); renderPreview(); }
+    return;
+  }
   if(structural && e.type==="change"){
     var y = window.scrollY, focusK = k, list = item.getAttribute("data-list"), i = item.getAttribute("data-i");
     renderAll(); window.scrollTo(0,y);
@@ -518,10 +664,17 @@ document.addEventListener("click",function(e){
   if(act==="down" && i<list.length-1){ list.splice(i+1,0,list.splice(i,1)[0]); }
   if(act==="add-item"){ list[i].items = list[i].items||[]; list[i].items.push({label:"",col:"",cond:"is",val:""}); }
   if(act==="del-item"){ list[i].items.splice(+b.closest(".sub-item").getAttribute("data-j"),1); }
+  if(item.getAttribute("data-list")==="excludes") renderSheet();
   renderAll();
 });
 function confirmRemove(){ return true; }
 
+$("add-exclude").addEventListener("click",function(){ S.excludes.push({col:"",cond:"contains",val:""}); renderAll(); });
+$("dedupe").addEventListener("change",function(e){ S.dedupe = e.target.checked; renderSheet(); renderAll(); });
+document.addEventListener("click",function(e){
+  var b = e.target.closest("[data-file]"); if(!b) return;
+  files.splice(+b.getAttribute("data-file"),1); renderSheet(); renderAll();
+});
 $("add-head").addEventListener("click",function(){ S.heads.push({id:uid(),calc:"pct",col:"",cond:"is",val:"",show:"pct",dec:0,label:"",note:"",filter:{on:false,cond:"is"}}); renderAll(); });
 $("add-chart").addEventListener("click",function(){ S.charts.push({id:uid(),type:"breakdown",col:"",top:6,show:"pct",title:"",sub:"",items:[],sort:true,filter:{on:false,cond:"is"}}); renderAll(); });
 
@@ -531,18 +684,22 @@ $("add-chart").addEventListener("click",function(){ S.charts.push({id:uid(),type
 $("sheet").addEventListener("change",function(e){ S.sheet = e.target.value; renderSheet(); renderAll(); });
 $("header-row").addEventListener("change",function(e){ S.headerRow = Math.max(1,+e.target.value||1); renderSheet(); renderAll(); });
 
+function readFile(f){
+  return (/\.csv$/i.test(f.name) ? f.text().then(readCsv) : f.arrayBuffer().then(readXlsx)).then(function(sheets){ return {name:f.name,sheets:sheets}; });
+}
 $("xlsx").addEventListener("change",function(e){
-  var f = e.target.files[0]; if(!f) return;
+  var list = Array.prototype.slice.call(e.target.files); if(!list.length) return;
   $("xlsx-status").textContent = "Reading…";
-  var isCsv = /\.csv$/i.test(f.name);
-  (isCsv ? f.text().then(readCsv) : f.arrayBuffer().then(readXlsx)).then(function(b){
-    book = b;
-    if(!book.some(function(s){return s.name===S.sheet;})) S.sheet = book[0].name;
-    $("xlsx-status").innerHTML = '<span class="ok">Loaded</span> '+esc(f.name);
+  Promise.all(list.map(function(f){ return readFile(f).catch(function(err){ return {name:f.name,error:err}; }); })).then(function(res){
+    var bad = res.filter(function(r){return r.error;});
+    res.filter(function(r){return !r.error;}).forEach(function(r){
+      files = files.filter(function(x){ return x.name!==r.name; }); files.push(r);
+    });
+    $("xlsx-status").innerHTML = (res.length-bad.length ? '<span class="ok">Loaded</span> '+(res.length-bad.length)+' file(s). Add more if you need to.' : '')+
+      bad.map(function(b){ return '<br><span class="bad">Couldn’t read '+esc(b.name)+'.</span> '+esc(b.error.message)+' Try saving it again as .xlsx (or .csv) from Excel.'; }).join("");
+    e.target.value = "";
     S.updated = new Date().toISOString().slice(0,10); syncText();
     renderSheet(); renderAll();
-  }).catch(function(err){
-    console.error(err); $("xlsx-status").innerHTML = '<span class="bad">Couldn’t read this file.</span> '+esc(err.message)+' Try saving it again as .xlsx (or .csv) from Excel.';
   });
 });
 
@@ -552,9 +709,10 @@ $("json").addEventListener("change",function(e){
     var j = JSON.parse(t), b = j.builder || {};
     S.title = j.title || S.title; S.intro = j.intro || ""; S.source = j.source || S.source;
     S.sheet = b.sheet || S.sheet; S.headerRow = b.headerRow || 1;
+    S.dedupe = b.dedupe!==false; S.excludes = b.excludes || [];
     S.heads = b.heads || (j.headlines||[]).map(function(h){ return {id:uid(),calc:"typed",typed:h.value,label:h.label,note:h.note||"",filter:{}}; });
     S.charts = b.charts || [];
-    if(book) S.updated = new Date().toISOString().slice(0,10); else S.updated = j.updated || S.updated;
+    if(files.length) S.updated = new Date().toISOString().slice(0,10); else S.updated = j.updated || S.updated;
     $("json-status").innerHTML = '<span class="ok">Loaded</span> '+S.heads.length+' headline numbers and '+S.charts.length+' charts.'+(b.heads?'':' (No saved settings in this file, so the numbers were loaded as typed values.)');
     syncText(); renderSheet(); renderAll();
   }).catch(function(err){ $("json-status").innerHTML = '<span class="bad">That isn’t a valid portal-stats.json file.</span>'; });
@@ -562,6 +720,8 @@ $("json").addEventListener("change",function(e){
 
 $("download").addEventListener("click",function(){
   var out = output();
+  var names = nameCheck(out);
+  if(names.length){ toast("Names found in the stats. Remove them first (see the preview)."); return; }
   if(!out.headlines.length && !out.charts.length && !confirm("There are no stats to show yet. Download an empty file anyway?")) return;
   var blob = new Blob([JSON.stringify(out,null,2)],{type:"application/json"});
   var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "portal-stats.json";
@@ -570,7 +730,7 @@ $("download").addEventListener("click",function(){
 });
 
 syncText(); renderAll();
-window.__builder = {S:S,output:output,load:function(b){ book=b; S.sheet=b[0].name; renderSheet(); renderAll(); },readXlsx:readXlsx};
+window.__builder = {S:S,output:output,load:function(list){ files=list; renderSheet(); renderAll(); },readXlsx:readXlsx,render:function(){ renderSheet(); renderAll(); }};
 })();
 </script>
 </body>
