@@ -1,18 +1,20 @@
-// Runs automatically after every VERIFIED "solar-survey" submission
+// Runs automatically after every VERIFIED "solar-customer-survey" submission
 // (Netlify only triggers it once spam and reCAPTCHA checks have passed).
 //
 // It:
 //   1. emails the customer what their answers mean, with the guide PDF attached
 //      (public/guide/solar-guide.pdf), your customer-portal stats and how others answered
 //   2. (optional) emails you a notification, if TO_EMAIL is set
-//   3. saves an ANONYMOUS copy of the answers (no name, email or phone) for the stats screen
+//   3. sends the contact and answers to GoHighLevel (netlify/lib/ghl.js), if GHL is set up
+//   4. saves an ANONYMOUS copy of the answers (no name, email or phone) for the stats screen
 //
 // Uses Resend (https://resend.com). No extra npm packages needed (built-in fetch, Node 18+).
 //
 // Settings:
-//   Netlify environment variable (secret):  RESEND_API_KEY
-//   netlify/lib/config.js (not secret):     FROM_EMAIL, CONTACT_PHONE, CONTACT_EMAIL, CONTACT_URL, TO_EMAIL
+//   Netlify environment variables (secret): RESEND_API_KEY, GHL_TOKEN
+//   netlify/lib/config.js (not secret):     FROM_EMAIL, CONTACT_PHONE, CONTACT_EMAIL, CONTACT_URL, TO_EMAIL, GHL_LOCATION_ID
 
+const { sendToGHL } = require("../lib/ghl.js");
 const { QUESTIONS, readPublicFile, readPortalStats, readEntries, aggregate, store } = require("../lib/shared.js");
 
 let config = {};
@@ -29,7 +31,7 @@ const GUIDE_ATTACH = true;   // attach the PDF to the customer email
 const GUIDE_BUTTON = true;   // show a "Download the guide" button in the email
 
 const STATS_MIN = 10;        // same rule as the website: no survey comparison until this many responses
-const FORM_NAME = "solar-survey";
+const FORM_NAME = "solar-customer-survey";
 const TITLE = "Solar System Confidence Check";
 const SKIP_STATS_EMAIL_WORDS = ["@example.com"]; // test entries with these in the email aren't counted in the stats
 
@@ -248,6 +250,7 @@ exports.handler = async (event) => {
     }));
   }
 
+  jobs.push(sendToGHL(d, cfg));
   jobs.push(recordForStats(event, payload, d));
   await Promise.all(jobs);
   return { statusCode: 200, body: "Done" };
