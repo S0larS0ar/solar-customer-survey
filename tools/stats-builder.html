@@ -299,6 +299,7 @@ var CONDS = [
 var CALCS = [
   ["pct_groups","Percentage of sites (or another column) with at least one row where…"],
   ["groups","Number of different sites (or other values) in a column"],
+  ["pct_groups_min","Percentage of sites (or another column) with at least a set number of rows"],
   ["per_group","Average number of rows per site (or another column)"],
   ["pct","Percentage of rows where…"],["count","Number of rows where…"],["rows","Number of rows (all)"],
   ["avg","Average of a column"],["median","Median of a column"],["sum","Total of a column"],["min","Lowest value in a column"],["max","Highest value in a column"],
@@ -365,6 +366,12 @@ function calcHead(h){
     var g0 = groupsOf(rows,h.group), ng = Object.keys(g0).length, nr = Object.keys(g0).reduce(function(s,k){return s+g0[k].length;},0);
     n = ng ? nr/ng : NaN; detail = nr+" rows across "+ng+" different “"+h.group+"” values";
   }
+  else if(h.calc==="pct_groups_min"){
+    if(!h.group) return {value:null,detail:"Choose what to count per."};
+    var gm = groupsOf(rows,h.group), km = Object.keys(gm), min = Math.max(1,num(h.min)||1);
+    var hitM = km.filter(function(k){ return gm[k].length>=min; }).length;
+    n = km.length ? hitM/km.length*100 : NaN; detail = hitM+" of "+km.length+" different “"+h.group+"” values have "+min+" or more rows";
+  }
   else if(h.calc==="pct_groups"){
     if(!h.group || !h.col) return {value:null,detail:"Choose what to count and the condition."};
     var g = groupsOf(rows,h.group), ks = Object.keys(g);
@@ -386,7 +393,7 @@ function calcHead(h){
         (xs.length%2 ? xs[(xs.length-1)/2] : (xs[xs.length/2-1]+xs[xs.length/2])/2);
     detail = xs.length+" numbers used"+(xs.length<base?" ("+(base-xs.length)+" blank or not numbers)":"");
   }
-  var show = (h.calc==="pct"||h.calc==="pct_groups") ? (h.show==="one_in"?"one_in":"pct") : "number";
+  var show = (h.calc==="pct"||h.calc==="pct_groups"||h.calc==="pct_groups_min") ? (h.show==="one_in"?"one_in":"pct") : "number";
   return {value:(h.prefix||"")+fmt(n,show,h.dec)+(h.suffix||""),detail:detail};
 }
 
@@ -501,9 +508,10 @@ function renderHeads(){
     if(h.calc==="typed"){
       body = '<div class="row"><div><label class="f">Number to show</label><input type="text" data-k="typed" value="'+esc(h.typed||"")+'" placeholder="e.g. 1 in 4"></div></div>';
     } else {
-      var isPct = h.calc==="pct"||h.calc==="pct_groups";
-      body = (h.calc==="pct_groups"||h.calc==="per_group" ? '<div class="row"><div><label class="f">Count each different… (e.g. Site Ref)</label><select data-k="group">'+colOpts(h.group)+'</select></div></div>' : "")+
-        (h.calc==="pct"||h.calc==="count"||h.calc==="pct_groups" ? condHtml(h,"") : (h.calc==="rows"||h.calc==="per_group") ? "" :
+      var isPct = h.calc==="pct"||h.calc==="pct_groups"||h.calc==="pct_groups_min";
+      body = (h.calc==="pct_groups"||h.calc==="per_group"||h.calc==="pct_groups_min" ? '<div class="row"><div><label class="f">Count each different… (e.g. Site Ref)</label><select data-k="group">'+colOpts(h.group)+'</select></div>'+
+          (h.calc==="pct_groups_min" ? '<div><label class="f">At least how many rows (e.g. 5 issues)</label><input type="number" min="1" data-k="min" value="'+(h.min||5)+'"></div>' : '')+'</div>' : "")+
+        (h.calc==="pct"||h.calc==="count"||h.calc==="pct_groups" ? condHtml(h,"") : (h.calc==="rows"||h.calc==="per_group"||h.calc==="pct_groups_min") ? "" :
         '<div class="row"><div><label class="f">Column</label><select data-k="col">'+colOpts(h.col)+'</select></div></div>')+
         '<div class="row">'+
           (isPct ? '<div><label class="f">Show it</label><select data-k="show">'+opts(SHOWS.slice(0,2),h.show||"pct")+'</select></div>' : "")+

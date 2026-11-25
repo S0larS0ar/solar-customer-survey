@@ -5,8 +5,8 @@
   "updated": "2026-11-23",
   "headlines": [
     {
-      "value": "825",
-      "label": "sites in our maintenance and monitoring records"
+      "value": "1 in 3",
+      "label": "sites had 5 or more issues recorded"
     },
     {
       "value": "45%",
@@ -94,10 +94,12 @@
     ],
     "heads": [
       {
-        "calc": "groups",
-        "col": "Site Ref",
+        "calc": "pct_groups_min",
+        "group": "Site Ref",
+        "min": 5,
+        "show": "one_in",
         "dec": 0,
-        "label": "sites in our maintenance and monitoring records",
+        "label": "sites had 5 or more issues recorded",
         "note": "",
         "filter": {
           "on": false
