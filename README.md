@@ -11,9 +11,12 @@ A five-question survey site, hosted on Netlify. It looks and works like the Sola
 | Path | What it is |
 |---|---|
 | `public/` | **The website.** Only this folder is published. |
-| `public/index.html` | The page: intro, questions, contact form, answers, stats screen |
+| `public/index.html` | The page structure (HTML): intro, questions, contact form, answers, stats screen, fault photos |
+| `public/css/styles.css` | All the styling: brand colours, fonts, layout |
+| `public/js/app.js` | How the page behaves: questions, form sending, reCAPTCHA, results and stats. Settings near the top: guide PDF, stats, reCAPTCHA key |
 | `public/questions.js` | **The questions, answers and tips.** The page, emails and stats all read this one file. |
 | `public/guide/solar-guide.pdf` | The guide that's attached to every email and linked from the button. To change it, replace this file and keep the same name. |
+| `public/images/faults/` | Photos of real faults, shown with labels on the final "How others compare" screen. To change a photo or its label, edit the "What we find on real systems" list in `index.html`. |
 | `public/portal-stats.json` | Your customer-portal stats. Make it with the Stats Builder (below). It's empty to start with, so that section stays hidden until you fill it. |
 | `public/privacy-policy.pdf` | **Add this yourself** (the same PDF as the Health Check). |
 | `public/fonts/` | Univia Pro web font files (see `fonts/README.txt`). |

@@ -3,11 +3,11 @@
 
    To change a question, answer or tip, edit it here only.
    - id      : short name, never change it once the survey is live (stats are stored by it)
-   - field   : the Netlify / HubSpot field name for the answer
+   - field   : the Netlify field name for the answer
    - cat     : small label shown above the question
-   - short   : short label used in emails, stats and HubSpot
+   - short   : short label used in emails and stats
    - options : the answers, in order. Each has:
-               code  = short code stored in Netlify, HubSpot and the stats (never reuse a code for a different meaning)
+               code  = short code stored in Netlify and the stats (GHL gets the answer text) (never reuse a code for a different meaning)
                t     = the answer text the customer sees
                good  = true for the "best" answer (shown with a tick on the result)
                flag  = true if this answer counts as a "gap" in the stats screen
