@@ -15,6 +15,7 @@
 //   netlify/lib/config.js (not secret):     FROM_EMAIL, CONTACT_PHONE, CONTACT_EMAIL, CONTACT_URL, TO_EMAIL, GHL_LOCATION_ID
 
 const { sendToGHL } = require("../lib/ghl.js");
+const { subscribeToMailchimp } = require("../lib/mailchimp.js");
 const { QUESTIONS, readPublicFile, readPortalStats, readEntries, aggregate, store } = require("../lib/shared.js");
 
 let config = {};
@@ -251,6 +252,7 @@ exports.handler = async (event) => {
   }
 
   jobs.push(sendToGHL(d, cfg));
+  jobs.push(subscribeToMailchimp(d, cfg));
   jobs.push(recordForStats(event, payload, d));
   await Promise.all(jobs);
   return { statusCode: 200, body: "Done" };
