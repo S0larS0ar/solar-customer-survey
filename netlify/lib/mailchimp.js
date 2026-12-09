@@ -1,0 +1,63 @@
+// Adds each survey respondent to the Industrias newsletter audience in Mailchimp.
+// Called by netlify/functions/submission-created.js after Netlify's spam and reCAPTCHA checks.
+//
+// Needs (Netlify > Project configuration > Environment variables):
+//   MAILCHIMP_API_KEY      secret. The server prefix (e.g. us14) is read from the end of the key.
+//   MAILCHIMP_AUDIENCE_ID  the newsletter Audience ID (not secret, can also go in config.js)
+//   MAILCHIMP_DOUBLE_OPTIN optional. Set to "true" to send Mailchimp's "confirm your subscription"
+//                          email instead of subscribing people straight away.
+//
+// Only people who ticked the consent box are added. Someone who already unsubscribed
+// is NOT re-subscribed: "status_if_new" only applies to brand-new contacts.
+
+const crypto = require("crypto");
+
+const TAG = "Solar Customer Survey";
+
+async function subscribeToMailchimp(d, cfg) {
+  const key = cfg("MAILCHIMP_API_KEY");
+  const audience = cfg("MAILCHIMP_AUDIENCE_ID");
+  if (!key || !audience) return;                 // not set up yet: skip quietly
+  if (d.consent !== "Yes") return;               // no consent, no newsletter
+
+  const email = String(d.email || "").trim().toLowerCase();
+  if (!email) return;
+
+  const server = key.split("-").pop();           // "abc123-us14" -> "us14"
+  const hash = crypto.createHash("md5").update(email).digest("hex");
+  const base = `https://${server}.api.mailchimp.com/3.0/lists/${audience}/members/${hash}`;
+  const headers = {
+    Authorization: "Basic " + Buffer.from("survey:" + key).toString("base64"),
+    "Content-Type": "application/json",
+  };
+  const doubleOptIn = String(cfg("MAILCHIMP_DOUBLE_OPTIN") || "").toLowerCase() === "true";
+
+  try {
+    const res = await fetch(base, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({
+        email_address: email,
+        status_if_new: doubleOptIn ? "pending" : "subscribed",
+        merge_fields: {
+          FNAME: String(d.first_name || "").trim(),
+          LNAME: String(d.last_name || "").trim(),
+        },
+      }),
+    });
+    if (!res.ok) {
+      console.error("Mailchimp subscribe error", res.status, await res.text());
+      return;
+    }
+    // Tag them so you can see in Mailchimp who came from the survey
+    await fetch(`${base}/tags`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ tags: [{ name: TAG, status: "active" }] }),
+    });
+  } catch (err) {
+    console.error("Mailchimp subscribe failed", err);
+  }
+}
+
+module.exports = { subscribeToMailchimp };
