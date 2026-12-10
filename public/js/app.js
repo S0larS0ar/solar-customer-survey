@@ -37,6 +37,15 @@ var screens = ["intro","quiz","contact","result","stats"];
    resultShown: the result screen has been filled in
    done: their details were sent, so going back into the form returns to the start instead */
 var started = false, resultShown = false, done = false;
+
+/* GHL contact ID from an outreach email link (?cid=...). The submit function updates that contact,
+   so answers land on the right person even if they type a different email. Only the ID is in the
+   link: no email or name in the URL. */
+var CONTACT_ID = (function(){
+  try { var v = new URLSearchParams(location.search).get("cid") || ""; return /^[A-Za-z0-9]{10,40}$/.test(v) ? v : ""; }
+  catch(e){ return ""; }
+})();
+$("f-cid").value = CONTACT_ID;
 var canHistory = !!(window.history && history.pushState);
 
 function show(name, nav){
@@ -124,6 +133,7 @@ function fillHidden(){
   });
   $("f-answers").value = lines.join("\n");
   $("f-version").value = FORM_VERSION;
+  $("f-cid").value = CONTACT_ID;
 }
 
 function post(form){
