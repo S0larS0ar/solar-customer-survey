@@ -26,7 +26,7 @@
         { code: "very_confident", t: "Very confident", good: true,
           tip: "Good. Confidence is best backed by evidence, so keep a record of each inspection and what was checked." },
         { code: "somewhat_confident", t: "Somewhat confident", flag: true,
-          tip: "Many faults can’t be seen from the ground. A professional inspection, including thermal imaging, will tell you for sure whether your system is safe." },
+          tip: "Many faults can’t be seen from the ground. A professional inspection will tell you for sure whether your system is safe." },
         { code: "not_sure", t: "I’m not sure", flag: true,
           tip: "If you’re not sure your system is safe, it’s worth finding out. Book an inspection by a licensed electrician or accredited solar technician." }
       ]
