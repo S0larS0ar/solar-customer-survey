@@ -30,10 +30,38 @@ var idx = 0;
 var $ = function(id){return document.getElementById(id);};
 var screens = ["intro","quiz","contact","result","stats"];
 
-function show(name){
+/* ---- Browser back/forward ----
+   Each screen (and each question) is saved in the browser's history, so the browser's
+   back and forward buttons (and swiping back on a phone) move through the survey.
+   started: the person has pressed Start on this page load (answers exist in memory)
+   resultShown: the result screen has been filled in
+   done: their details were sent, so going back into the form returns to the start instead */
+var started = false, resultShown = false, done = false;
+var canHistory = !!(window.history && history.pushState);
+
+function show(name, nav){
   screens.forEach(function(s){ $(s).hidden = (s !== name); });
   window.scrollTo(0,0);
   $(name).focus({preventScroll:true});
+  if(nav === "none" || !canHistory) return;
+  var cur = history.state || {};
+  var st = {sv:1, s:name, i:idx, n:cur.n||0};
+  if(nav === "replace"){ history.replaceState(st,""); return; }
+  if(cur.sv && cur.s === name && cur.i === idx) return;   // already on this entry
+  st.n = (cur.n||0) + 1;
+  history.pushState(st,"");
+}
+
+/* On-screen Back buttons: step back through the browser history when there is a step to go back to,
+   so the on-screen and browser buttons always agree. Otherwise do the same thing without history. */
+function stepBack(fallback){
+  var st = canHistory ? history.state : null;
+  if(st && st.sv && st.n > 0) history.back(); else fallback();
+}
+
+function restart(){
+  answers = {}; idx = 0; started = false; resultShown = false; done = false;
+  $("sv-form").reset(); resetCaptcha();
 }
 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];});}
@@ -71,7 +99,8 @@ function choose(q,i,btn){
   answers[q.id] = i;
   Array.prototype.forEach.call($("q-opts").querySelectorAll(".opt"),function(b){b.classList.remove("sel");});
   btn.classList.add("sel");
-  setTimeout(next,220);
+  var at = idx;
+  setTimeout(function(){ if(idx === at && !$("quiz").hidden) next(); },220);
 }
 function next(){
   idx++;
@@ -79,8 +108,8 @@ function next(){
   else { buildProgress($("progress2"),Q.length+1,Q.length); show("contact"); loadRecaptcha(); $("first_name").focus(); }
 }
 function back(){
-  if(idx>0){ idx--; renderQuestion(); show("quiz"); }
-  else { show("intro"); }
+  if(idx>0){ idx--; renderQuestion(); show("quiz","replace"); }
+  else { show("intro","replace"); }
 }
 
 /* ---------- Fill hidden fields + send ---------- */
@@ -105,6 +134,7 @@ function post(form){
 
 /* ---------- Result ---------- */
 function renderResult(name,sent){
+  resultShown = true; done = !!sent;
   $("result-title").textContent = "Thanks, "+name+". Here’s what your answers mean";
   $("guide-link").href = GUIDE_URL;
   var ul = $("answers"); ul.innerHTML = "";
@@ -135,10 +165,10 @@ function getJSON(url){
     .catch(function(){ return null; });
 }
 
-function openStats(){
+function openStats(nav){
   $("portal-body").innerHTML = "";
   $("stats-body").innerHTML = "<p>Loading…</p>";
-  show("stats");
+  show("stats",nav);
   Promise.all([getJSON(PORTAL_URL),getJSON(STATS_URL)]).then(function(r){
     renderPortal(r[0]);
     renderSurveyStats(r[1]);
@@ -231,9 +261,9 @@ function captchaPassed(){
 function resetCaptcha(){ if(captchaId!==null && window.grecaptcha){ window.grecaptcha.reset(captchaId); } }
 
 /* ---------- Events ---------- */
-$("start").addEventListener("click",function(){ answers={}; idx=0; renderQuestion(); show("quiz"); });
-$("back").addEventListener("click",back);
-$("back2").addEventListener("click",function(){ idx=Q.length-1; renderQuestion(); show("quiz"); });
+$("start").addEventListener("click",function(){ restart(); started=true; renderQuestion(); show("quiz"); });
+$("back").addEventListener("click",function(){ stepBack(back); });
+$("back2").addEventListener("click",function(){ stepBack(function(){ idx=Q.length-1; renderQuestion(); show("quiz","replace"); }); });
 
 $("sv-form").addEventListener("submit",function(e){
   e.preventDefault();
@@ -250,9 +280,27 @@ $("sv-form").addEventListener("submit",function(e){
   });
 });
 
-$("see-stats").addEventListener("click",openStats);
-$("stats-back").addEventListener("click",function(){ show("result"); });
-$("retake").addEventListener("click",function(){
-  answers={}; idx=0; $("sv-form").reset(); resetCaptcha(); show("intro");
+$("see-stats").addEventListener("click",function(){ openStats(); });
+$("stats-back").addEventListener("click",function(){ stepBack(function(){ show("result","replace"); }); });
+$("retake").addEventListener("click",function(){ restart(); show("intro"); });
+
+/* Browser back/forward: show the screen saved in that history entry */
+window.addEventListener("popstate",function(e){
+  var st = e.state;
+  if(!st || !st.sv){ show("intro","none"); return; }
+  var s = st.s;
+  if(s !== "intro" && !started){ show("intro","replace"); return; }          // e.g. after a page refresh
+  if(done && (s === "quiz" || s === "contact")){ restart(); show("intro","replace"); return; }  // already sent
+  if((s === "result" || s === "stats") && !resultShown){ show("intro","replace"); return; }
+  if(s === "quiz"){ idx = Math.max(0,Math.min(st.i||0,Q.length-1)); renderQuestion(); show("quiz","none"); }
+  else if(s === "contact"){ idx = Q.length; buildProgress($("progress2"),Q.length+1,Q.length); show("contact","none"); loadRecaptcha(); }
+  else if(s === "stats"){ openStats("none"); }
+  else { show(s,"none"); }
 });
+
+/* Label the page's first history entry as the intro screen */
+if(canHistory){
+  var first = history.state || {};
+  history.replaceState({sv:1, s:"intro", i:0, n:(first.sv && first.n) || 0},"");
+}
 })();
