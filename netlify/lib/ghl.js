@@ -79,6 +79,20 @@ function optionValue(field, text) {
   return hit || plain(text);
 }
 
+// The contact ID from the email link, if it's a real contact in this sub-account. Otherwise "".
+async function linkedContact(token, locationId, cid) {
+  cid = String(cid || "").trim();
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid)) return "";
+  try {
+    const r = await call(token, "GET", `/contacts/${cid}`);
+    const c = r.contact || {};
+    return c.id && c.locationId === locationId ? c.id : "";
+  } catch (e) {
+    console.warn("GHL: contact from the email link not found, matching by email instead.", e.message);
+    return "";
+  }
+}
+
 async function sendToGHL(d, cfg) {
   const token = process.env.GHL_TOKEN;
   const locationId = cfg("GHL_LOCATION_ID");
@@ -116,9 +130,24 @@ async function sendToGHL(d, cfg) {
       source: SOURCE,
       customFields: custom,
     };
-    const r = await call(token, "POST", "/contacts/upsert", body);
-    const id = r.contact && r.contact.id;
-    console.log(`GHL contact ${r.new ? "created" : "updated"}: ${id}`);
+    // Came from an outreach email (?cid=): update that exact contact, even if they typed another
+    // email. Their name and email in GHL are kept; phone, suburb and answers are added.
+    let id = await linkedContact(token, locationId, d.ghl_contact_id);
+    if (id) {
+      const { locationId: _l, firstName, email, source, ...update } = body;
+      if (!update.phone) delete update.phone;
+      try { await call(token, "PUT", `/contacts/${id}`, update); }
+      catch (e) {   // e.g. the phone is already on another contact: save the rest without it
+        console.warn("GHL: update failed, retrying without the phone.", e.message);
+        delete update.phone;
+        await call(token, "PUT", `/contacts/${id}`, update);
+      }
+      console.log(`GHL contact updated (from email link): ${id}`);
+    } else {
+      const r = await call(token, "POST", "/contacts/upsert", body);
+      id = r.contact && r.contact.id;
+      console.log(`GHL contact ${r.new ? "created" : "updated"}: ${id}`);
+    }
 
     // Add the tag separately, because tags sent with the contact would replace its existing tags.
     if (id && TAG) await call(token, "POST", `/contacts/${id}/tags`, { tags: [TAG] });
