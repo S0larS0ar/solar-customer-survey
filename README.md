@@ -1,6 +1,6 @@
 # Solar System Confidence Check (Industrias)
 
-A five-question survey site, hosted on Netlify. It looks and works like the Solar System Health Check, without the score or traffic light. When someone finishes:
+A five-question survey site, hosted on Netlify. It looks and works like the Solar System Health Check, without the score or traffic light. When someone finishes: 
 
 - they see what each of their answers means, a "Download the guide" button, and a "See how others compare" screen
 - they get an email with what their answers mean, the guide PDF attached, your customer-portal stats and how other people answered
