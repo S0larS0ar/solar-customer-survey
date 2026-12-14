@@ -50,11 +50,14 @@ async function mailchimpStatus(key, audience, email) {
   return j.status || null;
 }
 
+// Same format as GHL's own date stamps, e.g. "15/12/2026 09:58 AM" (Sydney time).
 function sydneyNow() {
-  return new Date().toLocaleString("en-AU", {
+  const p = {};
+  new Intl.DateTimeFormat("en-AU", {
     timeZone: "Australia/Sydney", day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "numeric", minute: "2-digit", hour12: true,
-  });
+    hour: "2-digit", minute: "2-digit", hour12: true,
+  }).formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} ${String(p.dayPeriod || "").toUpperCase()}`;
 }
 
 exports.handler = async (event) => {
