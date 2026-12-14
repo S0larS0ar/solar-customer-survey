@@ -33,7 +33,8 @@ async function subscribeToMailchimp(d, cfg) {
   const doubleOptIn = String(cfg("MAILCHIMP_DOUBLE_OPTIN") || "").toLowerCase() === "true";
 
   try {
-    const res = await fetch(base, {
+    // skip_merge_validation: the audience has required fields (e.g. Organisation) that the survey doesn't collect
+    const res = await fetch(base + "?skip_merge_validation=true", {
       method: "PUT",
       headers,
       body: JSON.stringify({
