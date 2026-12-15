@@ -7,8 +7,10 @@
 //   MAILCHIMP_DOUBLE_OPTIN optional. Set to "true" to send Mailchimp's "confirm your subscription"
 //                          email instead of subscribing people straight away.
 //
-// Only people who ticked the optional newsletter box are added. Someone who already unsubscribed
-// is NOT re-subscribed: "status_if_new" only applies to brand-new contacts.
+// Only people who ticked the optional newsletter box are added. Someone who unsubscribed before but
+// ticks the box again is sent Mailchimp's "confirm your subscription" email and only goes back on the
+// list if they click the link in it. People Mailchimp has blocked (spam complaints, bounced addresses)
+// stay off the list.
 
 const crypto = require("crypto");
 
@@ -49,6 +51,14 @@ async function subscribeToMailchimp(d, cfg) {
     if (!res.ok) {
       console.error("Mailchimp subscribe error", res.status, await res.text());
       return;
+    }
+    const member = await res.json().catch(() => ({}));
+    // Unsubscribed before, ticked the box again: ask them to confirm. When they click the link, Mailchimp
+    // tells netlify/functions/mailchimp-webhook.js, which removes the "newsletter-unsubscribed" tag in GHL.
+    if (member.status === "unsubscribed") {
+      const again = await fetch(base + "?skip_merge_validation=true", { method: "PATCH", headers, body: JSON.stringify({ status: "pending" }) });
+      if (!again.ok) console.error("Mailchimp re-subscribe error", again.status, await again.text());
+      else console.log("Mailchimp: confirmation email sent to a previously unsubscribed contact");
     }
     // Tag them so you can see in Mailchimp who came from the survey
     await fetch(`${base}/tags`, {
