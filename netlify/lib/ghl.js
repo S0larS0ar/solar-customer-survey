@@ -27,7 +27,21 @@ const FIELD_NAMES = {
   survey_q05_defects_addressed: "Survey Q5 Defects checked",     // Dropdown (single)
   survey_answers:               "Survey Answers",                // Multi-line text
   survey_form_version:          "Survey Form Version",           // Single-line text
+  newsletter_consent:           "Newsletter Consent",            // Dropdown (single): Yes / No
+  newsletter_consent_date:      "Newsletter Consent Date",       // Single-line text
+  newsletter_consent_wording:   "Newsletter Consent Wording",    // Multi-line or single-line text
 };
+
+// The newsletter tick box wording, exactly as shown on the survey (kept on the contact as the consent record).
+const NEWSLETTER_WORDING = "I agree to receive The Maintenance First newsletter from Industrias, including industry insights, regulatory updates and solar maintenance news. I can unsubscribe at any time.";
+
+// Same format as GHL's own date stamps, e.g. "15/12/2026 09:58 AM" (Sydney time).
+function sydneyNow() {
+  const p = {};
+  new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true })
+    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
+  return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute} ${String(p.dayPeriod || "").toUpperCase()}`;
+}
 
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9']+/g, " ").trim();
 const plain = (s) => String(s ?? "").replace(/[’‘]/g, "'");
@@ -110,6 +124,13 @@ async function sendToGHL(d, cfg) {
     });
     values.survey_answers = d.answers || "";
     values.survey_form_version = d.form_version || "";
+    // Newsletter tick box: Yes or No on every submission. The date and wording are only written
+    // when they tick it, so an earlier consent record isn't wiped out.
+    values.newsletter_consent = d.newsletter_consent === "Yes" ? "Yes" : "No";
+    if (values.newsletter_consent === "Yes") {
+      values.newsletter_consent_date = sydneyNow();
+      values.newsletter_consent_wording = NEWSLETTER_WORDING;
+    }
 
     const custom = [];
     Object.keys(FIELD_NAMES).forEach((ours) => {
