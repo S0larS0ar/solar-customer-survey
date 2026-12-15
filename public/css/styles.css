@@ -171,3 +171,13 @@ main{max-width:44rem;margin:0 auto;padding:1.5rem 1.25rem 3rem}
 .fine h2{font-size:1rem;margin-bottom:.3rem}
 
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Small phones: a little less side padding so the form and the reCAPTCHA box (always 304px wide) fit */
+@media(max-width:420px){
+  main{padding-left:.9rem;padding-right:.9rem}
+  .card{padding:1.2rem .9rem}
+}
+/* Very small phones (under 380px): shrink the reCAPTCHA box slightly so it never pokes out of the card */
+@media(max-width:380px){
+  #recaptcha-box{transform:scale(.86);transform-origin:0 0;margin-bottom:-11px}
+}
