@@ -1,14 +1,21 @@
-// Records newsletter unsubscribes on the customer's GHL contact.
+// Records newsletter email events on the customer's GHL contact: unsubscribes, spam complaints and bounces.
 //
-// Mailchimp calls this address (Audience > Settings > Webhooks) whenever someone unsubscribes
-// from the newsletter audience:  https://<your site>/.netlify/functions/mailchimp-webhook
+// Mailchimp calls this address (Audience > Settings > Webhooks) for the newsletter audience:
+//   https://<your site>/.netlify/functions/mailchimp-webhook
+// Tick "Unsubscribes" and "Cleaned email address" there.
 //
-// For each unsubscribe it:
-//   1. checks with Mailchimp that the person really is unsubscribed (so a fake request can't change anything),
+// What Mailchimp sends, and what gets recorded:
+//   unsubscribe                 -> tag "newsletter-unsubscribed"   + "Newsletter Unsubscribed Date"
+//   unsubscribe, reason "abuse" -> tag "newsletter-spam-complaint" + "Newsletter Spam Complaint Date" (they marked it as spam)
+//   cleaned (address bounced)   -> tag "newsletter-bounced"        + "Newsletter Bounced Date"
+//   cleaned, reason "abuse"     -> recorded as a spam complaint, as above
+//
+// For each event it:
+//   1. checks with Mailchimp that the person's status really has changed (so a fake request can't change anything),
 //   2. finds the matching contact in GHL by email address (it never creates new contacts),
-//   3. adds the tag "newsletter-unsubscribed" and fills in "Newsletter Unsubscribed Date" (Sydney time).
+//   3. adds the tag and fills in the date field (Sydney time, same format as GHL's own date stamps).
 // It does NOT touch "Newsletter Consent" (that stays as a record of what they originally agreed to),
-// and it does NOT stop GHL emails: those have their own unsubscribe link.
+// and it does NOT stop GHL emails: those have their own unsubscribe link and their own records.
 //
 // Uses the settings the survey already has: MAILCHIMP_API_KEY, MAILCHIMP_AUDIENCE_ID, GHL_TOKEN (Netlify)
 // and GHL_LOCATION_ID (netlify/lib/config.js or Netlify).
@@ -21,8 +28,12 @@ const cfg = (k) => process.env[k] || config[k] || "";
 
 const GHL_API = "https://services.leadconnectorhq.com";
 const GHL_VERSION = "2021-07-28";
-const TAG = "newsletter-unsubscribed";
-const DATE_FIELD = "Newsletter Unsubscribed Date"; // GHL custom field (Single line), found by name
+// Tag and GHL custom field (Single line, found by name) for each kind of event.
+const EVENTS = {
+  unsubscribe: { tag: "newsletter-unsubscribed", field: "Newsletter Unsubscribed Date" },
+  spam: { tag: "newsletter-spam-complaint", field: "Newsletter Spam Complaint Date" },
+  bounce: { tag: "newsletter-bounced", field: "Newsletter Bounced Date" },
+};
 
 const ok = (msg) => ({ statusCode: 200, body: msg });
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -69,39 +80,51 @@ exports.handler = async (event) => {
   const type = p.get("type");
   const email = String(p.get("data[email]") || "").trim().toLowerCase();
   const listId = p.get("data[list_id]");
+  const reason = String(p.get("data[reason]") || "").toLowerCase();
 
-  if (type !== "unsubscribe") return ok("Ignored: " + (type || "no type"));
+  // Which kind of event is this, and what should Mailchimp now say the person's status is?
+  let kind = null;
+  let expectedStatus = null;
+  if (type === "unsubscribe") { kind = reason === "abuse" ? "spam" : "unsubscribe"; expectedStatus = "unsubscribed"; }
+  else if (type === "cleaned") { kind = reason === "abuse" ? "spam" : "bounce"; expectedStatus = "cleaned"; }
+  if (!kind) return ok("Ignored: " + (type || "no type"));
   if (!email) return ok("Ignored: no email");
+  const ev = EVENTS[kind];
 
   const mcKey = cfg("MAILCHIMP_API_KEY");
   const audience = cfg("MAILCHIMP_AUDIENCE_ID");
   const token = process.env.GHL_TOKEN;
   const locationId = cfg("GHL_LOCATION_ID");
   if (!mcKey || !audience || !token || !locationId) { console.error("Mailchimp webhook: settings missing"); return ok("Not set up"); }
-  if (listId && listId !== audience) return ok("Ignored: other audience");
+  if (listId && listId !== audience) return ok("Ignored: another audience");
 
   try {
+    // Only act if Mailchimp agrees the status has changed.
     const status = await mailchimpStatus(mcKey, audience, email);
-    if (status !== "unsubscribed") { console.warn(`Mailchimp webhook: ${email} is "${status}" in Mailchimp, not unsubscribed. Nothing changed.`); return ok("Not unsubscribed"); }
+    if (status !== expectedStatus) {
+      console.warn(`Mailchimp webhook: ${kind} for ${email} but Mailchimp status is "${status}". Nothing changed.`);
+      return ok("Not " + expectedStatus);
+    }
 
     const found = await ghl(token, "GET", `/contacts/search/duplicate?locationId=${encodeURIComponent(locationId)}&email=${encodeURIComponent(email)}`);
     const contact = found && found.contact;
     if (!contact || !contact.id) { console.log(`Mailchimp webhook: ${email} isn't in GHL. Nothing changed.`); return ok("No GHL contact"); }
 
     const fields = (await ghl(token, "GET", `/locations/${encodeURIComponent(locationId)}/customFields?model=contact`)).customFields || [];
-    const dateField = fields.find((f) => norm(f.name) === norm(DATE_FIELD));
+    const dateField = fields.find((f) => norm(f.name) === norm(ev.field));
     if (dateField) {
       await ghl(token, "POST", "/contacts/upsert", { locationId, email, customFields: [{ id: dateField.id, fieldValue: sydneyNow() }] });
     } else {
-      console.warn(`Mailchimp webhook: no GHL custom field called "${DATE_FIELD}". Only the tag was added.`);
+      console.warn(`Mailchimp webhook: no GHL custom field called "${ev.field}". Only the tag was added.`);
     }
     // Tags are added separately so the contact's existing tags are kept.
-    await ghl(token, "POST", `/contacts/${contact.id}/tags`, { tags: [TAG] });
+    await ghl(token, "POST", `/contacts/${contact.id}/tags`, { tags: [ev.tag] });
 
-    console.log(`Mailchimp webhook: recorded newsletter unsubscribe on GHL contact ${contact.id}`);
+    console.log(`Mailchimp webhook: recorded newsletter ${kind} for ${email}.`);
     return ok("Recorded");
   } catch (e) {
-    console.error("Mailchimp webhook failed", e.message);
-    return ok("Error logged"); // 200 so Mailchimp doesn't disable the webhook; the error is in the function log
+    // Always answer 200 so Mailchimp doesn't switch the webhook off; the error is in the function log.
+    console.error("Mailchimp webhook error:", e.message);
+    return ok("Error logged");
   }
 };
