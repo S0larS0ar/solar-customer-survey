@@ -2,13 +2,14 @@
 //
 // Mailchimp calls this address (Audience > Settings > Webhooks) for the newsletter audience:
 //   https://<your site>/.netlify/functions/mailchimp-webhook
-// Tick "Unsubscribes" and "Cleaned email address" there.
+// Tick "Subscribes", "Unsubscribes" and "Cleaned email address" there.
 //
 // What Mailchimp sends, and what gets recorded:
 //   unsubscribe                 -> tag "newsletter-unsubscribed"   + "Newsletter Unsubscribed Date"
 //   unsubscribe, reason "abuse" -> tag "newsletter-spam-complaint" + "Newsletter Spam Complaint Date" (they marked it as spam)
 //   cleaned (address bounced)   -> tag "newsletter-bounced"        + "Newsletter Bounced Date"
 //   cleaned, reason "abuse"     -> recorded as a spam complaint, as above
+//   subscribe                   -> removes the "newsletter-unsubscribed" tag (they re-confirmed their subscription)
 //
 // For each event it:
 //   1. checks with Mailchimp that the person's status really has changed (so a fake request can't change anything),
@@ -33,6 +34,7 @@ const EVENTS = {
   unsubscribe: { tag: "newsletter-unsubscribed", field: "Newsletter Unsubscribed Date" },
   spam: { tag: "newsletter-spam-complaint", field: "Newsletter Spam Complaint Date" },
   bounce: { tag: "newsletter-bounced", field: "Newsletter Bounced Date" },
+  resubscribe: { removeTags: ["newsletter-unsubscribed"] },
 };
 
 const ok = (msg) => ({ statusCode: 200, body: msg });
@@ -87,6 +89,7 @@ exports.handler = async (event) => {
   let expectedStatus = null;
   if (type === "unsubscribe") { kind = reason === "abuse" ? "spam" : "unsubscribe"; expectedStatus = "unsubscribed"; }
   else if (type === "cleaned") { kind = reason === "abuse" ? "spam" : "bounce"; expectedStatus = "cleaned"; }
+  else if (type === "subscribe") { kind = "resubscribe"; expectedStatus = "subscribed"; }
   if (!kind) return ok("Ignored: " + (type || "no type"));
   if (!email) return ok("Ignored: no email");
   const ev = EVENTS[kind];
@@ -109,6 +112,13 @@ exports.handler = async (event) => {
     const found = await ghl(token, "GET", `/contacts/search/duplicate?locationId=${encodeURIComponent(locationId)}&email=${encodeURIComponent(email)}`);
     const contact = found && found.contact;
     if (!contact || !contact.id) { console.log(`Mailchimp webhook: ${email} isn't in GHL. Nothing changed.`); return ok("No GHL contact"); }
+
+    // They re-confirmed the newsletter: take off the old unsubscribed tag (the date field stays as history).
+    if (ev.removeTags) {
+      await ghl(token, "DELETE", `/contacts/${contact.id}/tags`, { tags: ev.removeTags });
+      console.log(`Mailchimp webhook: ${email} resubscribed, removed ${ev.removeTags.join(", ")}`);
+      return ok("Resubscribed");
+    }
 
     const fields = (await ghl(token, "GET", `/locations/${encodeURIComponent(locationId)}/customFields?model=contact`)).customFields || [];
     const dateField = fields.find((f) => norm(f.name) === norm(ev.field));
