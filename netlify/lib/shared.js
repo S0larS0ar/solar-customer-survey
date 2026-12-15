@@ -4,7 +4,10 @@ const fs = require("fs");
 const path = require("path");
 const { QUESTIONS, FORM_VERSION } = require("../../public/questions.js");
 
-const STORE = "responses"; // Netlify Blobs store for the anonymous records
+// Netlify Blobs store for the anonymous records behind "How other people answered".
+// To start the stats again from zero (e.g. at launch), give it a new name. Older entries stay in the old
+// store (Netlify > Blobs), unused. "responses" held the testing entries up to 15 Dec 2026.
+const STORE = "responses-v2";
 
 // Find a file from /public that netlify.toml bundles with the functions (included_files).
 function readPublicFile(rel) {
