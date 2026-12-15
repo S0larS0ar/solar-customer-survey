@@ -1,4 +1,4 @@
-// Adds each survey respondent to the Industrias newsletter audience in Mailchimp.
+// Adds survey respondents who ticked the newsletter box to the Industrias newsletter audience in Mailchimp.
 // Called by netlify/functions/submission-created.js after Netlify's spam and reCAPTCHA checks.
 //
 // Needs (Netlify > Project configuration > Environment variables):
@@ -7,7 +7,7 @@
 //   MAILCHIMP_DOUBLE_OPTIN optional. Set to "true" to send Mailchimp's "confirm your subscription"
 //                          email instead of subscribing people straight away.
 //
-// Only people who ticked the consent box are added. Someone who already unsubscribed
+// Only people who ticked the optional newsletter box are added. Someone who already unsubscribed
 // is NOT re-subscribed: "status_if_new" only applies to brand-new contacts.
 
 const crypto = require("crypto");
@@ -18,7 +18,7 @@ async function subscribeToMailchimp(d, cfg) {
   const key = cfg("MAILCHIMP_API_KEY");
   const audience = cfg("MAILCHIMP_AUDIENCE_ID");
   if (!key || !audience) return;                 // not set up yet: skip quietly
-  if (d.consent !== "Yes") return;               // no consent, no newsletter
+  if (d.newsletter_consent !== "Yes") return;    // newsletter box not ticked, no newsletter
 
   const email = String(d.email || "").trim().toLowerCase();
   if (!email) return;
