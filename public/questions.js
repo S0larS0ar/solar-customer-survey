@@ -28,7 +28,7 @@
         { code: "somewhat_confident", t: "Somewhat confident", flag: true,
           tip: "Many faults can’t be seen from the ground. A professional inspection will tell you for sure whether your system is safe." },
         { code: "not_sure", t: "I’m not sure", flag: true,
-          tip: "If you’re not sure your system is safe, it’s worth finding out. Book an inspection by a licensed electrician or accredited solar technician." }
+          tip: "If you’re not sure your system is safe, it’s worth finding out. Call Industrias on 1300 73 66 98 to book an inspection by a licensed electrician or accredited solar technician." }
       ]
     },
     {
@@ -41,7 +41,7 @@
         { code: "over_12_months", t: "More than 12 months ago", flag: true,
           tip: "It’s been more than a year. An annual inspection catches small faults before they turn into costly repairs." },
         { code: "never_or_unknown", t: "I don’t know / Never", flag: true,
-          tip: "A system that has never been inspected may be carrying hidden faults from installation day. Book a full inspection." }
+          tip: "A system that has never been inspected may be carrying hidden faults from installation day. Call Industrias on 1300 73 66 98 to book a full inspection." }
       ]
     },
     {
