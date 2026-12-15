@@ -177,7 +177,7 @@ function ownerEmail(d, siteUrl) {
 <tr><td style="background:#d36601;padding:16px 20px">${logoImg(siteUrl, 44)}</td></tr>
 <tr><td style="padding:22px 20px 6px"><div style="font-size:13px;color:#5a676f">New ${TITLE} response</div>
 <div style="font-size:22px;color:#092638;margin-top:6px">${esc(clean(d.first_name))} <span style="font-size:15px;color:#5a676f">· not sure about ${gaps} of ${picked.length} areas</span></div></td></tr>
-<tr><td style="padding:10px 20px"><div style="font-size:15px;line-height:1.7;color:#000">Mobile: <a href="tel:${esc((d.mobile || "").replace(/[^0-9+]/g, ""))}" style="color:#006bad">${esc(d.mobile)}</a><br>Email: <a href="mailto:${esc(d.email)}" style="color:#006bad">${esc(d.email)}</a><br>Suburb: ${esc(d.suburb)}<br>Agreed to be contacted: ${esc(d.consent || "No")}</div></td></tr>
+<tr><td style="padding:10px 20px"><div style="font-size:15px;line-height:1.7;color:#000">Mobile: <a href="tel:${esc((d.mobile || "").replace(/[^0-9+]/g, ""))}" style="color:#006bad">${esc(d.mobile)}</a><br>Email: <a href="mailto:${esc(d.email)}" style="color:#006bad">${esc(d.email)}</a><br>Suburb: ${esc(d.suburb)}<br>Agreed to be contacted: ${esc(d.consent || "No")}<br>Newsletter: ${esc(d.newsletter_consent || "No")}</div></td></tr>
 <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">${rows}</table></td></tr>
 </table></td></tr></table></body></html>`;
 }
