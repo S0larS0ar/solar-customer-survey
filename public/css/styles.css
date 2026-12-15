@@ -177,7 +177,8 @@ main{max-width:44rem;margin:0 auto;padding:1.5rem 1.25rem 3rem}
   main{padding-left:.9rem;padding-right:.9rem}
   .card{padding:1.2rem .9rem}
 }
-/* Very small phones (under 380px): shrink the reCAPTCHA box slightly so it never pokes out of the card */
-@media(max-width:380px){
+/* Phones 358-380px wide: the full-size reCAPTCHA box is a few px too wide, so shrink it slightly.
+   (Below that, js/app.js already switches to reCAPTCHA's compact layout.) */
+@media(min-width:358px) and (max-width:380px){
   #recaptcha-box{transform:scale(.86);transform-origin:0 0;margin-bottom:-11px}
 }
