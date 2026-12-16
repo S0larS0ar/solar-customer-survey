@@ -33,7 +33,7 @@ const GUIDE_BUTTON = true;   // show a "Download the guide" button in the email
 
 const STATS_MIN = 10;        // same rule as the website: no survey comparison until this many responses
 const FORM_NAME = "solar-customer-survey";
-const TITLE = "Solar System Confidence Check";
+const TITLE = "Solar System Health Check";   // same name as the website
 const SKIP_STATS_EMAIL_WORDS = ["@example.com"]; // test entries with these in the email aren't counted in the stats
 
 const esc = (s) =>
@@ -109,6 +109,7 @@ function surveySection(s, picked) {
 
 function customerEmail(d, siteUrl, stats, portal) {
   const picked = pickedAnswers(d);
+  const survey = surveySection(stats, picked);   // empty until STATS_MIN people have taken the check
   const name = clean(d.first_name) || "there";
   const phone = cfg("CONTACT_PHONE");
   const email = cfg("CONTACT_EMAIL") || cfg("TO_EMAIL");
@@ -139,11 +140,11 @@ ${gUrl ? `<div style="margin-top:12px"><a href="${esc(gUrl)}" style="display:inl
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border-radius:12px;overflow:hidden">
 <tr><td style="background:#d36601;padding:16px 24px">${logoImg(siteUrl, 46)}</td></tr>
 <tr><td style="padding:24px 24px 4px"><div style="${H};font-size:24px;margin-bottom:8px">Hi ${esc(name)}, here’s your ${TITLE}</div>
-<div style="font-size:15px;line-height:1.55;color:#000">Thanks for taking the check. Below is what your answers mean, what we see across our customers’ systems, and how other people answered.</div></td></tr>
+<div style="font-size:15px;line-height:1.55;color:#000">Thanks for taking the check. Below is what your answers mean${survey ? ", what we see across our customers’ systems, and how other people answered" : " and what we see across our customers’ systems"}.</div></td></tr>
 ${guideHtml}
 <tr><td style="padding:4px 24px"><div style="${H};font-size:20px;margin:14px 0 8px">What your answers mean</div>${answerCards}</td></tr>
 ${portalSection(portal)}
-${surveySection(stats, picked)}
+${survey}
 <tr><td style="padding:18px 24px 8px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef5fa;border-radius:12px"><tr><td style="padding:18px 20px">
 <div style="${H};font-size:20px;margin-bottom:6px">Questions about your system?</div>
 <div style="font-size:14px;line-height:1.6;color:#000">If you’d like a hand understanding your answers, or want a professional to check your system, please get in touch.${contactLines ? `<br><br>${contactLines}` : ""}</div>
