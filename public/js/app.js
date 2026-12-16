@@ -106,8 +106,8 @@ function renderQuestion(){
 
 function choose(q,i,btn){
   answers[q.id] = i;
-  Array.prototype.forEach.call($("q-opts").querySelectorAll(".opt"),function(b){b.classList.remove("sel");});
-  btn.classList.add("sel");
+  Array.prototype.forEach.call($("q-opts").querySelectorAll(".opt"),function(b){b.classList.remove("sel"); b.setAttribute("aria-pressed","false");});
+  btn.classList.add("sel"); btn.setAttribute("aria-pressed","true");
   var at = idx;
   setTimeout(function(){ if(idx === at && !$("quiz").hidden) next(); },220);
 }
