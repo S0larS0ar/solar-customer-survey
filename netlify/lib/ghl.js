@@ -124,10 +124,11 @@ async function sendToGHL(d, cfg) {
     });
     values.survey_answers = d.answers || "";
     values.survey_form_version = d.form_version || "";
-    // Newsletter tick box: Yes or No on every submission. The date and wording are only written
-    // when they tick it, so an earlier consent record isn't wiped out.
-    values.newsletter_consent = d.newsletter_consent === "Yes" ? "Yes" : "No";
-    if (values.newsletter_consent === "Yes") {
+    // Newsletter tick box. Ticked: Yes, with the date and wording as the consent record.
+    // Not ticked: "No" is added further down, but only if the contact has no answer yet, so a later
+    // survey left unticked doesn't overwrite an earlier "Yes" (they'd still be subscribed in Mailchimp).
+    if (d.newsletter_consent === "Yes") {
+      values.newsletter_consent = "Yes";
       values.newsletter_consent_date = sydneyNow();
       values.newsletter_consent_wording = NEWSLETTER_WORDING;
     }
@@ -172,6 +173,21 @@ async function sendToGHL(d, cfg) {
 
     // Add the tag separately, because tags sent with the contact would replace its existing tags.
     if (id && TAG) await call(token, "POST", `/contacts/${id}/tags`, { tags: [TAG] });
+
+    // Newsletter not ticked: record "No" only if the contact doesn't already have an answer.
+    if (id && d.newsletter_consent !== "Yes") {
+      try {
+        const f = findField(fields, "newsletter_consent");
+        if (f) {
+          const c = (await call(token, "GET", `/contacts/${id}`)).contact || {};
+          const had = (c.customFields || []).find((x) => x.id === f.id);
+          const cur = had ? (had.value ?? had.fieldValue ?? had.field_value) : "";
+          if (cur === undefined || cur === null || String(cur).trim() === "") {
+            await call(token, "PUT", `/contacts/${id}`, { customFields: [{ id: f.id, fieldValue: optionValue(f, "No") }] });
+          }
+        }
+      } catch (e) { console.warn("GHL: couldn't record Newsletter Consent = No.", e.message); }
+    }
   } catch (e) {
     console.error("GHL send failed", e.message);
   }
